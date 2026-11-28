@@ -18,6 +18,26 @@ android {
         versionName flutter.versionName
     }
 
+    signingConfigs {
+        release {
+            def storePasswordValue = System.getenv("LIFEMATE_KEYSTORE_PASSWORD")
+            def keyPasswordValue = System.getenv("LIFEMATE_KEY_PASSWORD")
+
+            if (storePasswordValue != null && keyPasswordValue != null) {
+                storeFile file("${rootProject.projectDir}/keystore/lifemate-release-new.jks")
+                storePassword storePasswordValue
+                keyAlias "lifemate"
+                keyPassword keyPasswordValue
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
