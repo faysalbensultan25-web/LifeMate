@@ -1,3 +1,4 @@
+
 name: Build LifeMate APK and AAB
 
 on:
@@ -44,16 +45,16 @@ jobs:
 
 
       # =========================================================
-      # 4. Flutter version
+      # 4. Check versions
       # =========================================================
-      - name: Flutter version
+      - name: Check Flutter and Dart
         run: |
           flutter --version
           dart --version
 
 
       # =========================================================
-      # 5. Save custom Android files
+      # 5. Backup custom Android files and keystore
       # =========================================================
       - name: Backup custom Android files
         run: |
@@ -62,19 +63,26 @@ jobs:
           mkdir -p /tmp/lifemate-backup
 
           if [ -f android/app/build.gradle ]; then
-            cp android/app/build.gradle /tmp/lifemate-backup/build.gradle
+            cp android/app/build.gradle \
+              /tmp/lifemate-backup/build.gradle
+          else
+            echo "ERROR: android/app/build.gradle not found."
+            exit 1
           fi
 
-          if [ -f android/app/src/main/AndroidManifest.xml ]; then
-            cp android/app/src/main/AndroidManifest.xml \
-              /tmp/lifemate-backup/AndroidManifest.xml
+          if [ -f android/keystore/lifemate-release-new.jks.enc.b64 ]; then
+            cp android/keystore/lifemate-release-new.jks.enc.b64 \
+              /tmp/lifemate-backup/lifemate-release-new.jks.enc.b64
+          else
+            echo "ERROR: New encrypted keystore not found in repository."
+            exit 1
           fi
 
-          echo "Custom Android files backed up."
+          echo "Android files and keystore backed up."
 
 
       # =========================================================
-      # 6. Generate fresh Android project
+      # 6. Generate fresh Android project and restore files
       # =========================================================
       - name: Generate Android project
         run: |
@@ -92,29 +100,36 @@ jobs:
 
           rm -f android/app/build.gradle.kts
 
-          if [ -f /tmp/lifemate-backup/build.gradle ]; then
-            cp /tmp/lifemate-backup/build.gradle \
-              android/app/build.gradle
-          fi
-
-          echo "Fresh Android project generated."
-
-
-      # =========================================================
-      # 7. Restore encrypted new keystore
-      # =========================================================
-      - name: Restore LifeMate keystore
-        run: |
-          set -e
+          cp /tmp/lifemate-backup/build.gradle \
+            android/app/build.gradle
 
           mkdir -p android/keystore
 
-          if [ ! -f android/keystore/lifemate-release-new.jks.enc.b64 ]; then
-            echo "ERROR: New encrypted keystore not found."
+          cp /tmp/lifemate-backup/lifemate-release-new.jks.enc.b64 \
+            android/keystore/lifemate-release-new.jks.enc.b64
+
+          test -f android/keystore/lifemate-release-new.jks.enc.b64
+
+          echo "Fresh Android project generated."
+          echo "Custom Gradle file restored."
+          echo "Encrypted keystore restored."
+
+
+      # =========================================================
+      # 7. Verify encrypted keystore
+      # =========================================================
+      - name: Verify encrypted keystore
+        run: |
+          set -e
+
+          KEYSTORE="android/keystore/lifemate-release-new.jks.enc.b64"
+
+          if [ ! -s "$KEYSTORE" ]; then
+            echo "ERROR: Encrypted keystore missing or empty."
             exit 1
           fi
 
-          echo "Encrypted keystore restored."
+          echo "ENCRYPTED_KEYSTORE_FOUND"
 
 
       # =========================================================
@@ -133,21 +148,20 @@ jobs:
           set -e
 
           if [ -f assets/lifemate_icon.png ]; then
-
             mkdir -p android/app/src/main/res/drawable
 
             cp assets/lifemate_icon.png \
               android/app/src/main/res/drawable/lifemate_icon.png
 
             echo "LifeMate icon copied."
-
           else
-            echo "WARNING: assets/lifemate_icon.png not found."
+            echo "ERROR: assets/lifemate_icon.png not found."
+            exit 1
           fi
 
 
       # =========================================================
-      # 10. Configure Android manifest icon
+      # 10. Configure Android launcher icon
       # =========================================================
       - name: Configure Android launcher icon
         run: |
@@ -160,9 +174,6 @@ jobs:
           manifest = Path(
               "android/app/src/main/AndroidManifest.xml"
           )
-
-          if not manifest.exists():
-              raise SystemExit("AndroidManifest.xml not found")
 
           content = manifest.read_text()
 
@@ -219,12 +230,9 @@ jobs:
                           "requestOverlayPermission" -> {
 
                               if (!Settings.canDrawOverlays(this)) {
-
                                   val intent = Intent(
                                       Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                      Uri.parse(
-                                          "package:$packageName"
-                                      )
+                                      Uri.parse("package:$packageName")
                                   )
 
                                   startActivity(intent)
@@ -266,7 +274,6 @@ jobs:
           }
           EOF
 
-
           cat > "$MAIN_DIR/LifeMateFloatingService.kt" <<'EOF'
           package com.lifemate.lifemate
 
@@ -282,7 +289,6 @@ jobs:
           import android.provider.Settings
           import android.view.Gravity
           import android.view.MotionEvent
-          import android.view.View
           import android.view.WindowManager
           import android.widget.TextView
 
@@ -294,7 +300,6 @@ jobs:
               companion object {
                   private const val CHANNEL_ID =
                       "lifemate_floating_channel"
-
                   private const val NOTIFICATION_ID = 1001
               }
 
@@ -302,6 +307,7 @@ jobs:
                   super.onCreate()
 
                   createNotificationChannel()
+
                   startForeground(
                       NOTIFICATION_ID,
                       createNotification()
@@ -313,10 +319,7 @@ jobs:
               }
 
               private fun createNotificationChannel() {
-
-                  if (Build.VERSION.SDK_INT >=
-                      Build.VERSION_CODES.O
-                  ) {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 
                       val channel = NotificationChannel(
                           CHANNEL_ID,
@@ -325,31 +328,19 @@ jobs:
                       )
 
                       val manager =
-                          getSystemService(
-                              NotificationManager::class.java
-                          )
+                          getSystemService(NotificationManager::class.java)
 
                       manager.createNotificationChannel(channel)
                   }
               }
 
               private fun createNotification(): Notification {
+                  return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 
-                  return if (Build.VERSION.SDK_INT >=
-                      Build.VERSION_CODES.O
-                  ) {
-
-                      Notification.Builder(
-                          this,
-                          CHANNEL_ID
-                      )
+                      Notification.Builder(this, CHANNEL_ID)
                           .setContentTitle("LifeMate")
-                          .setContentText(
-                              "Floating Home Button is active"
-                          )
-                          .setSmallIcon(
-                              android.R.drawable.ic_menu_view
-                          )
+                          .setContentText("Floating Home Button is active")
+                          .setSmallIcon(android.R.drawable.ic_menu_view)
                           .setOngoing(true)
                           .build()
 
@@ -357,23 +348,16 @@ jobs:
 
                       Notification.Builder(this)
                           .setContentTitle("LifeMate")
-                          .setContentText(
-                              "Floating Home Button is active"
-                          )
-                          .setSmallIcon(
-                              android.R.drawable.ic_menu_view
-                          )
+                          .setContentText("Floating Home Button is active")
+                          .setSmallIcon(android.R.drawable.ic_menu_view)
                           .setOngoing(true)
                           .build()
                   }
               }
 
               private fun showFloatingButton() {
-
                   windowManager =
-                      getSystemService(
-                          WINDOW_SERVICE
-                      ) as WindowManager
+                      getSystemService(WINDOW_SERVICE) as WindowManager
 
                   val button = TextView(this)
 
@@ -381,16 +365,12 @@ jobs:
                   button.textSize = 28f
                   button.setTextColor(Color.WHITE)
                   button.gravity = Gravity.CENTER
-                  button.setBackgroundColor(
-                      Color.rgb(25, 118, 210)
-                  )
+                  button.setBackgroundColor(Color.rgb(25, 118, 210))
 
                   val params = WindowManager.LayoutParams(
                       120,
                       120,
-                      if (Build.VERSION.SDK_INT >=
-                          Build.VERSION_CODES.O
-                      )
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                           WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                       else
                           WindowManager.LayoutParams.TYPE_PHONE,
@@ -398,9 +378,7 @@ jobs:
                       PixelFormat.TRANSLUCENT
                   )
 
-                  params.gravity =
-                      Gravity.CENTER_VERTICAL or Gravity.RIGHT
-
+                  params.gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
                   params.x = 20
                   params.y = 0
 
@@ -409,79 +387,49 @@ jobs:
                   var initialTouchX = 0f
                   var initialTouchY = 0f
 
-                  button.setOnTouchListener {
-                      view, event ->
+                  button.setOnTouchListener { view, event ->
 
                       when (event.action) {
 
                           MotionEvent.ACTION_DOWN -> {
-
                               initialX = params.x
                               initialY = params.y
-
                               initialTouchX = event.rawX
                               initialTouchY = event.rawY
-
                               true
                           }
 
                           MotionEvent.ACTION_MOVE -> {
+                              params.x = initialX +
+                                  (initialTouchX - event.rawX).toInt()
 
-                              params.x =
-                                  initialX +
-                                  (
-                                      initialTouchX -
-                                      event.rawX
-                                  ).toInt()
+                              params.y = initialY +
+                                  (event.rawY - initialTouchY).toInt()
 
-                              params.y =
-                                  initialY +
-                                  (
-                                      event.rawY -
-                                      initialTouchY
-                                  ).toInt()
-
-                              windowManager.updateViewLayout(
-                                  view,
-                                  params
-                              )
-
+                              windowManager.updateViewLayout(view, params)
                               true
                           }
 
                           MotionEvent.ACTION_UP -> {
-
-                              val dx =
-                                  event.rawX -
-                                  initialTouchX
-
-                              val dy =
-                                  event.rawY -
-                                  initialTouchY
+                              val dx = event.rawX - initialTouchX
+                              val dy = event.rawY - initialTouchY
 
                               if (
                                   kotlin.math.abs(dx) < 20 &&
                                   kotlin.math.abs(dy) < 20
                               ) {
-
                                   val launchIntent =
-                                      packageManager
-                                          .getLaunchIntentForPackage(
-                                              packageName
-                                          )
+                                      packageManager.getLaunchIntentForPackage(
+                                          packageName
+                                      )
 
-                                  if (
-                                      launchIntent != null
-                                  ) {
-
+                                  if (launchIntent != null) {
                                       launchIntent.addFlags(
                                           Intent.FLAG_ACTIVITY_NEW_TASK or
                                           Intent.FLAG_ACTIVITY_SINGLE_TOP
                                       )
 
-                                      startActivity(
-                                          launchIntent
-                                      )
+                                      startActivity(launchIntent)
                                   }
                               }
 
@@ -493,15 +441,10 @@ jobs:
                   }
 
                   floatingView = button
-
-                  windowManager.addView(
-                      button,
-                      params
-                  )
+                  windowManager.addView(button, params)
               }
 
               override fun onDestroy() {
-
                   floatingView?.let {
                       try {
                           windowManager.removeView(it)
@@ -510,13 +453,10 @@ jobs:
                   }
 
                   floatingView = null
-
                   super.onDestroy()
               }
 
-              override fun onBind(
-                  intent: Intent?
-              ): IBinder? {
+              override fun onBind(intent: Intent?): IBinder? {
                   return null
               }
           }
@@ -526,7 +466,7 @@ jobs:
 
 
       # =========================================================
-      # 12. Configure AndroidManifest permissions/service
+      # 12. Configure Android permissions and service
       # =========================================================
       - name: Configure Android permissions
         run: |
@@ -534,13 +474,21 @@ jobs:
 
           python3 - <<'PY'
           from pathlib import Path
-          import re
+          import xml.etree.ElementTree as ET
 
-          manifest = Path(
+          ET.register_namespace(
+              "android",
+              "http://schemas.android.com/apk/res/android"
+          )
+
+          ANDROID = "{http://schemas.android.com/apk/res/android}"
+
+          path = Path(
               "android/app/src/main/AndroidManifest.xml"
           )
 
-          content = manifest.read_text()
+          tree = ET.parse(path)
+          root = tree.getroot()
 
           permissions = [
               "android.permission.SYSTEM_ALERT_WINDOW",
@@ -549,37 +497,62 @@ jobs:
               "android.permission.READ_CONTACTS",
           ]
 
+          existing = {
+              item.get(ANDROID + "name")
+              for item in root.findall("uses-permission")
+          }
+
           for permission in permissions:
-              if permission not in content:
-                  content = content.replace(
-                      "<manifest ",
-                      f'<uses-permission android:name="{permission}" />\n'
-                      "<manifest ",
-                      1
+              if permission not in existing:
+                  ET.SubElement(
+                      root,
+                      "uses-permission",
+                      {ANDROID + "name": permission}
                   )
 
-          service = """
-              <service
-                  android:name=".LifeMateFloatingService"
-                  android:enabled="true"
-                  android:exported="false"
-                  android:foregroundServiceType="specialUse">
+          application = root.find("application")
 
-                  <property
-                      android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                      android:value="LifeMate floating home button" />
+          if application is None:
+              raise SystemExit("Application element not found.")
 
-              </service>
-          """
+          service = None
 
-          if "LifeMateFloatingService" not in content:
+          for item in application.findall("service"):
+              if item.get(ANDROID + "name") == ".LifeMateFloatingService":
+                  service = item
+                  break
 
-              content = content.replace(
-                  "</application>",
-                  service + "\n    </application>"
-              )
+          if service is None:
+              service = ET.SubElement(application, "service")
 
-          manifest.write_text(content)
+          service.set(ANDROID + "name", ".LifeMateFloatingService")
+          service.set(ANDROID + "enabled", "true")
+          service.set(ANDROID + "exported", "false")
+          service.set(ANDROID + "foregroundServiceType", "specialUse")
+
+          prop_name = "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+
+          prop = None
+
+          for item in service.findall("property"):
+              if item.get(ANDROID + "name") == prop_name:
+                  prop = item
+                  break
+
+          if prop is None:
+              prop = ET.SubElement(service, "property")
+
+          prop.set(ANDROID + "name", prop_name)
+          prop.set(
+              ANDROID + "value",
+              "LifeMate floating home button"
+          )
+
+          tree.write(
+              path,
+              encoding="utf-8",
+              xml_declaration=True
+          )
 
           print("Android permissions and service configured.")
           PY
@@ -597,7 +570,6 @@ jobs:
           import re
 
           file = Path("android/app/build.gradle")
-
           content = file.read_text()
 
           content = re.sub(
@@ -608,7 +580,7 @@ jobs:
 
           file.write_text(content)
 
-          print("Application compileSdk forced to 36.")
+          print("Application compileSdk set to 36.")
           PY
 
 
@@ -625,9 +597,7 @@ jobs:
           import re
 
           pub_root = Path(
-              os.path.expanduser(
-                  "~/.pub-cache/hosted/pub.dev"
-              )
+              os.path.expanduser("~/.pub-cache/hosted/pub.dev")
           )
 
           targets = [
@@ -636,36 +606,26 @@ jobs:
           ]
 
           for name in targets:
-
-              for folder in pub_root.glob(
-                  f"{name}-*"
-              ):
+              for folder in pub_root.glob(f"{name}-*"):
 
                   android_folder = folder / "android"
 
                   if not android_folder.exists():
                       continue
 
-                  for file in android_folder.glob(
-                      "build.gradle*"
-                  ):
+                  for file in android_folder.glob("build.gradle*"):
 
                       content = file.read_text()
                       original = content
 
                       if file.name.endswith(".kts"):
-
-                          # Kotlin DSL
                           content = re.sub(
                               r'compileSdk\s*(?:=)?\s*'
                               r'(?:flutter\.compileSdkVersion|\d+)',
                               'compileSdk = 36',
                               content
                           )
-
                       else:
-
-                          # Groovy DSL
                           content = re.sub(
                               r'compileSdk(?:Version)?\s+'
                               r'(?:flutter\.compileSdkVersion|\d+)',
@@ -674,12 +634,255 @@ jobs:
                           )
 
                       if content != original:
-
                           file.write_text(content)
+                          print("Updated:", file)
 
-                          print(
-                              "Updated:",
-                              file
-                          )
+          print("Plugin compileSdk check completed.")
+          PY
 
-          print
+
+      # =========================================================
+      # 15. Decrypt new LifeMate keystore
+      # =========================================================
+      - name: Decrypt LifeMate keystore
+        env:
+          LIFEMATE_KEYSTORE_ENCRYPTION_PASSWORD: ${{ secrets.LIFEMATE_KEYSTORE_ENCRYPTION_PASSWORD }}
+        run: |
+          set -e
+
+          mkdir -p android/keystore
+
+          base64 -d \
+            android/keystore/lifemate-release-new.jks.enc.b64 \
+            > /tmp/lifemate-keystore.enc
+
+          openssl enc -d -aes-256-cbc \
+            -pbkdf2 \
+            -in /tmp/lifemate-keystore.enc \
+            -out android/keystore/lifemate-release-new.jks \
+            -pass env:LIFEMATE_KEYSTORE_ENCRYPTION_PASSWORD
+
+          chmod 600 android/keystore/lifemate-release-new.jks
+
+          echo "Keystore decrypted successfully."
+
+
+      # =========================================================
+      # 16. Verify keystore
+      # =========================================================
+      - name: Verify LifeMate keystore
+        env:
+          LIFEMATE_KEYSTORE_PASSWORD: ${{ secrets.LIFEMATE_KEYSTORE_PASSWORD }}
+        run: |
+          set -e
+
+          keytool -list -v \
+            -keystore android/keystore/lifemate-release-new.jks \
+            -storepass "$LIFEMATE_KEYSTORE_PASSWORD" \
+            -alias lifemate \
+            > /tmp/lifemate-key-info.txt
+
+          grep -q "Alias name: lifemate" \
+            /tmp/lifemate-key-info.txt
+
+          grep -q "PrivateKeyEntry" \
+            /tmp/lifemate-key-info.txt
+
+          echo "KEYSTORE_VERIFICATION_OK"
+
+
+      # =========================================================
+      # 17. Verify signing configuration
+      # =========================================================
+      - name: Verify signing configuration
+        env:
+          LIFEMATE_KEYSTORE_PASSWORD: ${{ secrets.LIFEMATE_KEYSTORE_PASSWORD }}
+          LIFEMATE_KEY_PASSWORD: ${{ secrets.LIFEMATE_KEY_PASSWORD }}
+        run: |
+          set -e
+
+          test -f android/keystore/lifemate-release-new.jks
+
+          test -n "$LIFEMATE_KEYSTORE_PASSWORD"
+          test -n "$LIFEMATE_KEY_PASSWORD"
+
+          echo "Signing configuration variables are available."
+          echo "Keystore file exists."
+
+
+      # =========================================================
+      # 18. Flutter clean
+      # =========================================================
+      - name: Flutter clean
+        run: |
+          flutter clean
+
+
+      # =========================================================
+      # 19. Flutter pub get
+      # =========================================================
+      - name: Flutter pub get again
+        run: |
+          flutter pub get
+
+
+      # =========================================================
+      # 20. Download Gradle dependencies
+      # =========================================================
+      - name: Download Gradle dependencies
+        working-directory: android
+        run: |
+          set -e
+
+          chmod +x gradlew
+
+          SUCCESS=0
+
+          for attempt in 1 2 3 4 5
+          do
+            echo "GRADLE DEPENDENCY ATTEMPT: $attempt"
+
+            if ./gradlew dependencies --no-daemon --stacktrace
+            then
+              SUCCESS=1
+              break
+            fi
+
+            if [ "$attempt" -lt 5 ]; then
+              sleep 10
+            fi
+          done
+
+          if [ "$SUCCESS" -ne 1 ]; then
+            echo "All Gradle dependency attempts failed."
+            exit 1
+          fi
+
+
+      # =========================================================
+      # 21. Build signed APK
+      # =========================================================
+      - name: Build signed APK
+        env:
+          LIFEMATE_KEYSTORE_PASSWORD: ${{ secrets.LIFEMATE_KEYSTORE_PASSWORD }}
+          LIFEMATE_KEY_PASSWORD: ${{ secrets.LIFEMATE_KEY_PASSWORD }}
+        run: |
+          set -e
+
+          SUCCESS=0
+
+          for attempt in 1 2 3 4 5
+          do
+            echo "SIGNED APK BUILD ATTEMPT: $attempt"
+
+            if flutter build apk --release
+            then
+              SUCCESS=1
+              break
+            fi
+
+            if [ "$attempt" -lt 5 ]; then
+              sleep 10
+            fi
+          done
+
+          if [ "$SUCCESS" -ne 1 ]; then
+            echo "All APK build attempts failed."
+            exit 1
+          fi
+
+
+      # =========================================================
+      # 22. Build signed AAB
+      # =========================================================
+      - name: Build signed AAB
+        env:
+          LIFEMATE_KEYSTORE_PASSWORD: ${{ secrets.LIFEMATE_KEYSTORE_PASSWORD }}
+          LIFEMATE_KEY_PASSWORD: ${{ secrets.LIFEMATE_KEY_PASSWORD }}
+        run: |
+          set -e
+
+          SUCCESS=0
+
+          for attempt in 1 2 3 4 5
+          do
+            echo "SIGNED AAB BUILD ATTEMPT: $attempt"
+
+            if flutter build appbundle --release
+            then
+              SUCCESS=1
+              break
+            fi
+
+            if [ "$attempt" -lt 5 ]; then
+              sleep 10
+            fi
+          done
+
+          if [ "$SUCCESS" -ne 1 ]; then
+            echo "All AAB build attempts failed."
+            exit 1
+          fi
+
+
+      # =========================================================
+      # 23. Verify APK and AAB files
+      # =========================================================
+      - name: Verify APK and AAB files
+        run: |
+          set -e
+
+          test -f build/app/outputs/flutter-apk/app-release.apk
+
+          test -f build/app/outputs/bundle/release/app-release.aab
+
+          ls -lh build/app/outputs/flutter-apk/app-release.apk
+
+          ls -lh build/app/outputs/bundle/release/app-release.aab
+
+          echo "APK_AND_AAB_EXIST"
+
+
+      # =========================================================
+      # 24. Verify APK signature
+      # =========================================================
+      - name: Verify APK signature
+        run: |
+          set -e
+
+          APKSIGNER=$(find "$ANDROID_HOME" \
+            -name apksigner \
+            -type f \
+            | head -n 1)
+
+          if [ -z "$APKSIGNER" ]; then
+            echo "ERROR: apksigner not found."
+            exit 1
+          fi
+
+          "$APKSIGNER" verify --verbose \
+            build/app/outputs/flutter-apk/app-release.apk
+
+          echo "APK_SIGNATURE_VERIFIED"
+
+
+      # =========================================================
+      # 25. Upload APK
+      # =========================================================
+      - name: Upload LifeMate APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LifeMate-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+
+      # =========================================================
+      # 26. Upload AAB
+      # =========================================================
+      - name: Upload LifeMate AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: LifeMate-AAB
+          path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
