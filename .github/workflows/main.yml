@@ -130,7 +130,22 @@ jobs:
 
 
       # =========================================================
-      # 8. Set LifeMate launcher icon
+      # 8. Install ImageMagick
+      # =========================================================
+      - name: Install ImageMagick
+        run: |
+          set -e
+
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+
+          convert --version
+
+          echo "IMAGEMAGICK_INSTALLED"
+
+
+      # =========================================================
+      # 9. Set LifeMate launcher icon
       # =========================================================
       - name: Set LifeMate launcher icon
         run: |
@@ -198,7 +213,7 @@ jobs:
 
 
       # =========================================================
-      # 9. Flutter pub get
+      # 10. Flutter pub get
       # =========================================================
       - name: Flutter pub get
         run: |
@@ -206,7 +221,7 @@ jobs:
 
 
       # =========================================================
-      # 10. Verify launcher icon
+      # 11. Verify launcher icon
       # =========================================================
       - name: Verify launcher icon
         run: |
@@ -222,7 +237,7 @@ jobs:
 
 
       # =========================================================
-      # 11. Verify Android manifest
+      # 12. Verify Android manifest
       # =========================================================
       - name: Verify Android manifest
         run: |
@@ -237,7 +252,7 @@ jobs:
 
 
       # =========================================================
-      # 12. Restore Floating Home Button Kotlin files
+      # 13. Restore Floating Home Button Kotlin files
       # =========================================================
       - name: Restore Floating Home Button
         run: |
@@ -536,7 +551,7 @@ jobs:
 
 
       # =========================================================
-      # 13. Android permissions and service
+      # 14. Android permissions and service
       # =========================================================
       - name: Configure Android permissions
         run: |
@@ -585,7 +600,7 @@ jobs:
 
 
       # =========================================================
-      # 14. Force app compileSdk 36
+      # 15. Force app compileSdk 36
       # =========================================================
       - name: Force app compileSdk 36
         run: |
@@ -611,7 +626,7 @@ jobs:
 
 
       # =========================================================
-      # 15. Force Flutter plugin compileSdk 36
+      # 16. Force Flutter plugin compileSdk 36
       # =========================================================
       - name: Force Flutter plugin compileSdk 36
         run: |
@@ -672,7 +687,7 @@ jobs:
 
 
       # =========================================================
-      # 16. Decrypt new keystore
+      # 17. Decrypt new keystore
       # =========================================================
       - name: Decrypt new keystore
         env:
@@ -698,7 +713,7 @@ jobs:
 
 
       # =========================================================
-      # 17. Verify keystore
+      # 18. Verify keystore
       # =========================================================
       - name: Verify new keystore
         env:
@@ -716,7 +731,7 @@ jobs:
 
 
       # =========================================================
-      # 18. Verify signing configuration
+      # 19. Verify signing configuration
       # =========================================================
       - name: Verify signing configuration
         run: |
@@ -735,7 +750,7 @@ jobs:
 
 
       # =========================================================
-      # 19. Flutter clean
+      # 20. Flutter clean
       # =========================================================
       - name: Flutter clean
         run: |
@@ -743,7 +758,7 @@ jobs:
 
 
       # =========================================================
-      # 20. Flutter pub get again
+      # 21. Flutter pub get again
       # =========================================================
       - name: Flutter pub get again
         run: |
@@ -751,7 +766,7 @@ jobs:
 
 
       # =========================================================
-      # 21. Download Gradle dependencies
+      # 22. Download Gradle dependencies
       # =========================================================
       - name: Download Gradle dependencies
         env:
@@ -768,7 +783,7 @@ jobs:
 
 
       # =========================================================
-      # 22. Build signed split APKs
+      # 23. Build signed split APKs
       # =========================================================
       - name: Build signed split APKs
         env:
@@ -803,7 +818,7 @@ jobs:
 
 
       # =========================================================
-      # 23. Build signed AAB
+      # 24. Build signed AAB
       # =========================================================
       - name: Build signed AAB
         env:
@@ -836,7 +851,7 @@ jobs:
 
 
       # =========================================================
-      # 24. Verify APK and AAB files
+      # 25. Verify APK and AAB files
       # =========================================================
       - name: Verify APK and AAB files
         run: |
@@ -870,7 +885,7 @@ jobs:
 
 
       # =========================================================
-      # 25. Verify APK signatures
+      # 26. Verify APK signatures
       # =========================================================
       - name: Verify APK signatures
         run: |
@@ -903,7 +918,7 @@ jobs:
 
 
       # =========================================================
-      # 26. Upload all split APKs
+      # 27. Upload all split APKs
       # =========================================================
       - name: Upload LifeMate APKs
         uses: actions/upload-artifact@v4
@@ -914,7 +929,7 @@ jobs:
 
 
       # =========================================================
-      # 27. Upload AAB
+      # 28. Upload AAB
       # =========================================================
       - name: Upload LifeMate AAB
         uses: actions/upload-artifact@v4
