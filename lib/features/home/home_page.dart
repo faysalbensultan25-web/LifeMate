@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -109,7 +108,6 @@ class _HomePageState extends State<HomePage> {
   Future<void> load() async {
     final db = await AppDatabase.database;
 
-    // Load selected currency FIRST.
     final prefs = await SharedPreferences.getInstance();
 
     final savedCurrency =
@@ -666,6 +664,41 @@ class _HomePageState extends State<HomePage> {
         Icons.person,
         size: radius * 1.2,
         color: Colors.white,
+      ),
+    );
+  }
+
+  // ============================================================
+  // LIFEMATE ANIMATED HOME CORNER
+  // ============================================================
+
+  Widget lifeMateAnimatedCorner() {
+    return IgnorePointer(
+      child: Container(
+        width: 62,
+        height: 62,
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: Theme.of(context)
+                  .colorScheme
+                  .primary
+                  .withOpacity(.20),
+              blurRadius: 10,
+              spreadRadius: 1,
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(15),
+          child: Image.asset(
+            'assets/lifemate_animated.gif',
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+          ),
+        ),
       ),
     );
   }
@@ -1591,6 +1624,12 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
         ),
+
+        // ======================================================
+        // LIFEMATE ANIMATED IMAGE
+        // ======================================================
+
+        floatingActionButton: lifeMateAnimatedCorner(),
       ),
     );
   }
