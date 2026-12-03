@@ -693,6 +693,12 @@ class _HomePageState extends State<HomePage> {
             'assets/lifemate_animated.gif',
             fit: BoxFit.cover,
             gaplessPlayback: true,
+            errorBuilder: (context, error, stackTrace) {
+              return const Icon(
+                Icons.eco,
+                color: Colors.white,
+              );
+            },
           ),
         ),
       ),
@@ -925,25 +931,40 @@ class _HomePageState extends State<HomePage> {
           titleSpacing: 12,
           title: Row(
             children: [
-              Container(
-                height: 39,
-                width: 39,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFF6655D9),
-                      Color(0xFF29B6A6),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.eco,
-                  color: Colors.white,
-                  size: 25,
+              // UPDATED: ANIMATED LIFEMATE LOGO
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.asset(
+                  'assets/lifemate_animated.gif',
+                  height: 39,
+                  width: 39,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      height: 39,
+                      width: 39,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [
+                            Color(0xFF6655D9),
+                            Color(0xFF29B6A6),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.eco,
+                        color: Colors.white,
+                        size: 25,
+                      ),
+                    );
+                  },
                 ),
               ),
+
               const SizedBox(width: 9),
+
               Expanded(
                 child: Column(
                   crossAxisAlignment:
