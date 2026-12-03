@@ -1,4 +1,4 @@
- name: Build LifeMate APK and AAB
+name: Build LifeMate APK and AAB
 
 on:
   workflow_dispatch:
