@@ -1,4 +1,6 @@
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'home_page.dart';
 import 'lifemate_bottom_nav.dart';
@@ -32,6 +34,8 @@ class _LifeMateShellState extends State<LifeMateShell> {
       GlobalKey<NavigatorState>();
 
   int selectedIndex = 0;
+
+  double swipeDistance = 0;
 
   Widget getPage(int index) {
     switch (index) {
@@ -67,7 +71,6 @@ class _LifeMateShellState extends State<LifeMateShell> {
 
     if (index < 0 || index > 4) return;
 
-    // Home button
     if (index == 0) {
       navigatorKey.currentState?.popUntil(
         (route) => route.isFirst,
@@ -96,6 +99,31 @@ class _LifeMateShellState extends State<LifeMateShell> {
     );
   }
 
+  void closeApp() {
+    // Close LifeMate activity.
+    // Do not stop the Floating Home Service.
+    SystemNavigator.pop();
+  }
+
+  void handleSwipeStart(DragStartDetails details) {
+    swipeDistance = 0;
+  }
+
+  void handleSwipeUpdate(DragUpdateDetails details) {
+    swipeDistance += details.delta.dx;
+  }
+
+  void handleSwipeEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+
+    // Swipe to the right to close the app.
+    if (swipeDistance > 120 || velocity > 700) {
+      closeApp();
+    }
+
+    swipeDistance = 0;
+  }
+
   void showMore() {
     showModalBottomSheet(
       context: context,
@@ -104,36 +132,43 @@ class _LifeMateShellState extends State<LifeMateShell> {
         child: Wrap(
           children: [
             moreItem(
+              ctx,
               Icons.event,
               'Events',
               const EventsPage(),
             ),
             moreItem(
+              ctx,
               Icons.bar_chart,
               'Statistics',
               const StatisticsPage(),
             ),
             moreItem(
+              ctx,
               Icons.savings,
               'Budget',
               const BudgetPage(),
             ),
             moreItem(
+              ctx,
               Icons.picture_as_pdf,
               'PDF Reports',
               const PdfReportsPage(),
             ),
             moreItem(
+              ctx,
               Icons.person,
               'Profile',
               const ProfilePage(),
             ),
             moreItem(
+              ctx,
               Icons.settings,
               'Settings',
               const SettingsPage(),
             ),
             moreItem(
+              ctx,
               Icons.notifications,
               'Notifications',
               const NotificationsPage(),
@@ -145,6 +180,7 @@ class _LifeMateShellState extends State<LifeMateShell> {
   }
 
   Widget moreItem(
+    BuildContext sheetContext,
     IconData icon,
     String title,
     Widget page,
@@ -153,7 +189,7 @@ class _LifeMateShellState extends State<LifeMateShell> {
       leading: Icon(icon),
       title: Text(title),
       onTap: () {
-        Navigator.pop(context);
+        Navigator.pop(sheetContext);
 
         navigatorKey.currentState?.push(
           MaterialPageRoute(
@@ -164,41 +200,6 @@ class _LifeMateShellState extends State<LifeMateShell> {
     );
   }
 
-  // ============================================================
-  // ANDROID BACK / EDGE SWIPE CONTROL
-  // ============================================================
-  //
-  // Important:
-  // The outer LifeMateShell must NOT allow Android to close
-  // the entire application directly.
-  //
-  // If there is a page inside the LifeMate Navigator, Back/Swipe
-  // will first return to the previous page.
-  //
-  // If already on Home/root, the Back/Swipe is consumed instead
-  // of closing LifeMate.
-  //
-  Future<void> _handleBack() async {
-    final navigator = navigatorKey.currentState;
-
-    if (navigator == null) return;
-
-    if (navigator.canPop()) {
-      navigator.pop();
-
-      if (mounted) {
-        setState(() {
-          selectedIndex = 0;
-        });
-      }
-
-      return;
-    }
-
-    // Already at Home/root.
-    // Do NOT close the application.
-  }
-
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -206,18 +207,36 @@ class _LifeMateShellState extends State<LifeMateShell> {
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
 
-        _handleBack();
+        final navigator = navigatorKey.currentState;
+
+        if (navigator != null && navigator.canPop()) {
+          navigator.pop();
+
+          if (mounted) {
+            setState(() {
+              selectedIndex = 0;
+            });
+          }
+        } else {
+          closeApp();
+        }
       },
-      child: Scaffold(
-        body: Navigator(
-          key: navigatorKey,
-          onGenerateRoute: (_) => MaterialPageRoute(
-            builder: (_) => getPage(0),
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragStart: handleSwipeStart,
+        onHorizontalDragUpdate: handleSwipeUpdate,
+        onHorizontalDragEnd: handleSwipeEnd,
+        child: Scaffold(
+          body: Navigator(
+            key: navigatorKey,
+            onGenerateRoute: (_) => MaterialPageRoute(
+              builder: (_) => getPage(0),
+            ),
           ),
-        ),
-        bottomNavigationBar: LifeMateBottomNav(
-          selectedIndex: selectedIndex,
-          onTap: navigate,
+          bottomNavigationBar: LifeMateBottomNav(
+            selectedIndex: selectedIndex,
+            onTap: navigate,
+          ),
         ),
       ),
     );
