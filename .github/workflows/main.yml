@@ -1,3 +1,4 @@
+
 name: Build LifeMate APK and AAB
 
 on:
@@ -14,13 +15,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-
       # =========================================================
       # 1. Checkout
       # =========================================================
       - name: Checkout repository
         uses: actions/checkout@v4
-
 
       # =========================================================
       # 2. Java 17
@@ -31,7 +30,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-
       # =========================================================
       # 3. Flutter stable
       # =========================================================
@@ -41,14 +39,11 @@ jobs:
           channel: stable
           cache: true
 
-
       # =========================================================
       # 4. Flutter version
       # =========================================================
       - name: Flutter version
-        run: |
-          flutter --version
-
+        run: flutter --version
 
       # =========================================================
       # 5. Backup custom Android files and keystore
@@ -59,27 +54,25 @@ jobs:
 
           mkdir -p /tmp/lifemate-backup
 
-          if [ -f android/app/build.gradle ]; then
-            cp android/app/build.gradle \
-              /tmp/lifemate-backup/build.gradle
-          else
+          if [ ! -f android/app/build.gradle ]; then
             echo "ERROR: android/app/build.gradle not found."
             exit 1
           fi
 
-          if [ -f android/keystore/lifemate-release-new.jks.enc.b64 ]; then
-            cp android/keystore/lifemate-release-new.jks.enc.b64 \
-              /tmp/lifemate-backup/lifemate-release-new.jks.enc.b64
-          else
-            echo "ERROR: New encrypted keystore not found in repository."
+          cp android/app/build.gradle /tmp/lifemate-backup/build.gradle
+
+          if [ ! -f android/keystore/lifemate-release-new.jks.enc.b64 ]; then
+            echo "ERROR: New encrypted keystore not found."
             exit 1
           fi
 
-          echo "Android files and keystore backed up."
+          cp android/keystore/lifemate-release-new.jks.enc.b64 \
+            /tmp/lifemate-backup/lifemate-release-new.jks.enc.b64
 
+          echo "ANDROID_BACKUP_COMPLETED"
 
       # =========================================================
-      # 6. Generate fresh Android project and restore files
+      # 6. Generate fresh Android project
       # =========================================================
       - name: Generate Android project
         run: |
@@ -105,12 +98,7 @@ jobs:
           cp /tmp/lifemate-backup/lifemate-release-new.jks.enc.b64 \
             android/keystore/lifemate-release-new.jks.enc.b64
 
-          test -f android/keystore/lifemate-release-new.jks.enc.b64
-
-          echo "Fresh Android project generated."
-          echo "Custom Gradle file restored."
-          echo "Encrypted keystore restored."
-
+          echo "ANDROID_PROJECT_GENERATED"
 
       # =========================================================
       # 7. Verify encrypted keystore
@@ -119,15 +107,9 @@ jobs:
         run: |
           set -e
 
-          KEYSTORE="android/keystore/lifemate-release-new.jks.enc.b64"
-
-          if [ ! -s "$KEYSTORE" ]; then
-            echo "ERROR: Encrypted keystore missing or empty."
-            exit 1
-          fi
+          test -s android/keystore/lifemate-release-new.jks.enc.b64
 
           echo "ENCRYPTED_KEYSTORE_FOUND"
-
 
       # =========================================================
       # 8. Install ImageMagick
@@ -143,7 +125,6 @@ jobs:
 
           echo "IMAGEMAGICK_INSTALLED"
 
-
       # =========================================================
       # 9. Set LifeMate launcher icon
       # =========================================================
@@ -158,67 +139,40 @@ jobs:
             exit 1
           fi
 
-          echo "LifeMate icon found."
-
           mkdir -p android/app/src/main/res/mipmap-mdpi
           mkdir -p android/app/src/main/res/mipmap-hdpi
           mkdir -p android/app/src/main/res/mipmap-xhdpi
           mkdir -p android/app/src/main/res/mipmap-xxhdpi
           mkdir -p android/app/src/main/res/mipmap-xxxhdpi
 
-          # -------------------------------------------------------
-          # Generate launcher icons
-          # -------------------------------------------------------
-
-          convert "$ICON_SOURCE" \
-            -resize 48x48 \
+          convert "$ICON_SOURCE" -resize 48x48 \
             android/app/src/main/res/mipmap-mdpi/ic_launcher.png
 
-          convert "$ICON_SOURCE" \
-            -resize 72x72 \
+          convert "$ICON_SOURCE" -resize 72x72 \
             android/app/src/main/res/mipmap-hdpi/ic_launcher.png
 
-          convert "$ICON_SOURCE" \
-            -resize 96x96 \
+          convert "$ICON_SOURCE" -resize 96x96 \
             android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
 
-          convert "$ICON_SOURCE" \
-            -resize 144x144 \
+          convert "$ICON_SOURCE" -resize 144x144 \
             android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
 
-          convert "$ICON_SOURCE" \
-            -resize 192x192 \
+          convert "$ICON_SOURCE" -resize 192x192 \
             android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 
-          # -------------------------------------------------------
-          # Round launcher icons
-          # -------------------------------------------------------
+          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi
+          do
+            cp "android/app/src/main/res/mipmap-$density/ic_launcher.png" \
+               "android/app/src/main/res/mipmap-$density/ic_launcher_round.png"
+          done
 
-          cp android/app/src/main/res/mipmap-mdpi/ic_launcher.png \
-             android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png
-
-          cp android/app/src/main/res/mipmap-hdpi/ic_launcher.png \
-             android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png
-
-          cp android/app/src/main/res/mipmap-xhdpi/ic_launcher.png \
-             android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png
-
-          cp android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png \
-             android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png
-
-          cp android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png \
-             android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
-
-          echo "LifeMate launcher icon configured."
-
+          echo "LAUNCHER_ICON_CONFIGURED"
 
       # =========================================================
       # 10. Flutter pub get
       # =========================================================
       - name: Flutter pub get
-        run: |
-          flutter pub get
-
+        run: flutter pub get
 
       # =========================================================
       # 11. Verify launcher icon
@@ -227,14 +181,12 @@ jobs:
         run: |
           set -e
 
-          test -f android/app/src/main/res/mipmap-mdpi/ic_launcher.png
-          test -f android/app/src/main/res/mipmap-hdpi/ic_launcher.png
-          test -f android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
-          test -f android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
-          test -f android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi
+          do
+            test -f "android/app/src/main/res/mipmap-$density/ic_launcher.png"
+          done
 
-          echo "LIFEMATE_LAUNCHER_ICON_VERIFIED"
-
+          echo "LAUNCHER_ICON_VERIFIED"
 
       # =========================================================
       # 12. Verify Android manifest
@@ -243,24 +195,83 @@ jobs:
         run: |
           set -e
 
-          if [ -f android/app/src/main/AndroidManifest.xml ]; then
-            grep -n "android:icon" \
-              android/app/src/main/AndroidManifest.xml || true
-          fi
+          test -f android/app/src/main/AndroidManifest.xml
 
-          echo "Manifest check completed."
-
+          echo "MANIFEST_FOUND"
 
       # =========================================================
-      # 13. Restore Floating Home Button Kotlin files
+      # 13. Create GIF animation and Floating Home Button
       # =========================================================
-      - name: Restore Floating Home Button
+      - name: Create GIF animation and Floating Home Button
         run: |
           set -e
 
           PACKAGE_DIR="android/app/src/main/kotlin/com/lifemate/lifemate"
+          DRAWABLE_DIR="android/app/src/main/res/drawable-nodpi"
 
           mkdir -p "$PACKAGE_DIR"
+          mkdir -p "$DRAWABLE_DIR"
+
+          GIF_SOURCE="assets/lifemate_animated.gif"
+
+          if [ ! -s "$GIF_SOURCE" ]; then
+            echo "ERROR: $GIF_SOURCE not found."
+            exit 1
+          fi
+
+          # -------------------------------------------------------
+          # Convert GIF into Android animation frames
+          # -------------------------------------------------------
+
+          convert "$GIF_SOURCE" \
+            -coalesce \
+            -resize '128x128>' \
+            "$DRAWABLE_DIR/lifemate_frame_%03d.png"
+
+          FRAME_COUNT=$(find "$DRAWABLE_DIR" \
+            -maxdepth 1 \
+            -name 'lifemate_frame_*.png' | wc -l)
+
+          if [ "$FRAME_COUNT" -lt 2 ]; then
+            echo "ERROR: GIF must contain at least 2 frames."
+            exit 1
+          fi
+
+          # -------------------------------------------------------
+          # Generate Android AnimationDrawable XML
+          # -------------------------------------------------------
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          folder = Path("android/app/src/main/res/drawable-nodpi")
+          frames = sorted(folder.glob("lifemate_frame_*.png"))
+
+          xml = [
+              '<?xml version="1.0" encoding="utf-8"?>',
+              '<animation-list xmlns:android="http://schemas.android.com/apk/res/android"',
+              '    android:oneshot="false">'
+          ]
+
+          for frame in frames:
+              name = frame.stem
+              xml.append(
+                  f'    <item android:drawable="@drawable/{name}" android:duration="100" />'
+              )
+
+          xml.append('</animation-list>')
+
+          (folder / "lifemate_animation.xml").write_text(
+              "\n".join(xml) + "\n"
+          )
+
+          print("GIF frames:", len(frames))
+          print("Android animation XML created.")
+          PY
+
+          # -------------------------------------------------------
+          # MainActivity.kt
+          # -------------------------------------------------------
 
           cat > "$PACKAGE_DIR/MainActivity.kt" <<'EOF'
           package com.lifemate.lifemate
@@ -352,26 +363,31 @@ jobs:
           }
           EOF
 
+          # -------------------------------------------------------
+          # LifeMateFloatingService.kt
+          # -------------------------------------------------------
+
           cat > "$PACKAGE_DIR/LifeMateFloatingService.kt" <<'EOF'
           package com.lifemate.lifemate
 
           import android.app.*
           import android.content.Context
           import android.content.Intent
-          import android.graphics.Color
           import android.graphics.PixelFormat
+          import android.graphics.drawable.AnimationDrawable
           import android.os.Build
           import android.os.IBinder
           import android.provider.Settings
           import android.view.Gravity
           import android.view.MotionEvent
+          import android.view.View
           import android.view.WindowManager
-          import android.widget.TextView
+          import android.widget.ImageView
 
           class LifeMateFloatingService : Service() {
 
               private lateinit var windowManager: WindowManager
-              private var floatingView: TextView? = null
+              private var floatingView: ImageView? = null
 
               override fun onCreate() {
                   super.onCreate()
@@ -395,7 +411,6 @@ jobs:
               private fun showFloatingButton() {
 
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-
                       if (!Settings.canDrawOverlays(this)) {
                           stopSelf()
                           return
@@ -405,13 +420,13 @@ jobs:
                   windowManager =
                       getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
-                  val button = TextView(this)
+                  val button = ImageView(this)
 
-                  button.text = "⌂"
-                  button.textSize = 28f
-                  button.setTextColor(Color.WHITE)
-                  button.gravity = Gravity.CENTER
-                  button.setBackgroundColor(Color.rgb(25, 118, 210))
+                  button.setBackgroundResource(R.drawable.lifemate_animation)
+                  button.scaleType = ImageView.ScaleType.FIT_CENTER
+
+                  val animation =
+                      button.background as AnimationDrawable
 
                   val params = WindowManager.LayoutParams(
                       64,
@@ -469,15 +484,13 @@ jobs:
 
                           MotionEvent.ACTION_UP -> {
 
-                              val dx =
-                                  kotlin.math.abs(
-                                      event.rawX - initialTouchX
-                                  )
+                              val dx = kotlin.math.abs(
+                                  event.rawX - initialTouchX
+                              )
 
-                              val dy =
-                                  kotlin.math.abs(
-                                      event.rawY - initialTouchY
-                                  )
+                              val dy = kotlin.math.abs(
+                                  event.rawY - initialTouchY
+                              )
 
                               if (dx < 20 && dy < 20) {
 
@@ -488,7 +501,8 @@ jobs:
 
                                   intent?.addFlags(
                                       Intent.FLAG_ACTIVITY_NEW_TASK or
-                                      Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                      Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                      Intent.FLAG_ACTIVITY_SINGLE_TOP
                                   )
 
                                   if (intent != null) {
@@ -506,6 +520,8 @@ jobs:
                   windowManager.addView(button, params)
 
                   floatingView = button
+
+                  animation.start()
               }
 
               private fun createNotificationChannel() {
@@ -519,9 +535,7 @@ jobs:
                       )
 
                       val manager =
-                          getSystemService(
-                              NotificationManager::class.java
-                          )
+                          getSystemService(NotificationManager::class.java)
 
                       manager.createNotificationChannel(channel)
                   }
@@ -531,6 +545,7 @@ jobs:
 
                   floatingView?.let {
                       try {
+                          (it.background as? AnimationDrawable)?.stop()
                           windowManager.removeView(it)
                       } catch (_: Exception) {
                       }
@@ -547,8 +562,7 @@ jobs:
           }
           EOF
 
-          echo "Floating Home Button files restored."
-
+          echo "FLOATING_BUTTON_AND_GIF_CONFIGURED"
 
       # =========================================================
       # 14. Android permissions and service
@@ -583,7 +597,11 @@ jobs:
                   android:name=".LifeMateFloatingService"
                   android:enabled="true"
                   android:exported="false"
-                  android:foregroundServiceType="specialUse" />
+                  android:foregroundServiceType="specialUse">
+                  <property
+                      android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                      android:value="Floating home button for LifeMate" />
+              </service>
           '''
 
           if 'android:name=".LifeMateFloatingService"' not in content:
@@ -596,8 +614,7 @@ jobs:
           file.write_text(content)
           PY
 
-          echo "Android permissions and service configured."
-
+          echo "ANDROID_PERMISSIONS_CONFIGURED"
 
       # =========================================================
       # 15. Force app compileSdk 36
@@ -624,7 +641,6 @@ jobs:
           print("Application compileSdk set to 36.")
           PY
 
-
       # =========================================================
       # 16. Force Flutter plugin compileSdk 36
       # =========================================================
@@ -647,30 +663,24 @@ jobs:
           ]
 
           for name in targets:
-
               for folder in pub_root.glob(f"{name}-*"):
-
                   android_folder = folder / "android"
 
                   if not android_folder.exists():
                       continue
 
                   for file in android_folder.glob("build.gradle*"):
-
                       content = file.read_text()
                       original = content
 
                       if file.name.endswith(".kts"):
-
                           content = re.sub(
                               r'compileSdk\s*(?:=)?\s*'
                               r'(?:flutter\.compileSdkVersion|\d+)',
                               'compileSdk = 36',
                               content
                           )
-
                       else:
-
                           content = re.sub(
                               r'compileSdk(?:Version)?\s+'
                               r'(?:flutter\.compileSdkVersion|\d+)',
@@ -682,9 +692,8 @@ jobs:
                           file.write_text(content)
                           print("Updated:", file)
 
-          print("Plugin compileSdk check completed.")
+          print("PLUGIN_COMPILESDK_CONFIGURED")
           PY
-
 
       # =========================================================
       # 17. Decrypt new keystore
@@ -694,8 +703,6 @@ jobs:
           LIFEMATE_KEYSTORE_ENCRYPTION_PASSWORD: ${{ secrets.LIFEMATE_KEYSTORE_ENCRYPTION_PASSWORD }}
         run: |
           set -e
-
-          mkdir -p android/keystore
 
           base64 -d \
             android/keystore/lifemate-release-new.jks.enc.b64 \
@@ -711,7 +718,6 @@ jobs:
 
           echo "NEW_KEYSTORE_DECRYPTED"
 
-
       # =========================================================
       # 18. Verify keystore
       # =========================================================
@@ -721,14 +727,12 @@ jobs:
         run: |
           set -e
 
-          keytool \
-            -list \
+          keytool -list \
             -keystore android/keystore/lifemate-release-new.jks \
             -storepass "$LIFEMATE_KEYSTORE_PASSWORD" \
             -alias lifemate
 
           echo "KEYSTORE_VERIFIED"
-
 
       # =========================================================
       # 19. Verify signing configuration
@@ -737,50 +741,34 @@ jobs:
         run: |
           set -e
 
-          grep -n "signingConfigs" \
-            android/app/build.gradle
-
-          grep -n "lifemate-release-new.jks" \
-            android/app/build.gradle
-
-          grep -n "keyAlias" \
-            android/app/build.gradle
+          grep -n "signingConfigs" android/app/build.gradle
+          grep -n "lifemate-release-new.jks" android/app/build.gradle
+          grep -n "keyAlias" android/app/build.gradle
 
           echo "SIGNING_CONFIGURATION_VERIFIED"
-
 
       # =========================================================
       # 20. Flutter clean
       # =========================================================
       - name: Flutter clean
-        run: |
-          flutter clean
-
+        run: flutter clean
 
       # =========================================================
       # 21. Flutter pub get again
       # =========================================================
       - name: Flutter pub get again
-        run: |
-          flutter pub get
-
+        run: flutter pub get
 
       # =========================================================
       # 22. Download Gradle dependencies
       # =========================================================
       - name: Download Gradle dependencies
-        env:
-          LIFEMATE_KEYSTORE_PASSWORD: ${{ secrets.LIFEMATE_KEYSTORE_PASSWORD }}
-          LIFEMATE_KEY_PASSWORD: ${{ secrets.LIFEMATE_KEY_PASSWORD }}
         run: |
           set -e
 
           cd android
-
           ./gradlew dependencies --no-daemon
-
           cd ..
-
 
       # =========================================================
       # 23. Build signed split APKs
@@ -798,9 +786,7 @@ jobs:
           do
             echo "SIGNED SPLIT APK BUILD ATTEMPT: $attempt"
 
-            if flutter build apk \
-              --release \
-              --split-per-abi
+            if flutter build apk --release --split-per-abi
             then
               SUCCESS=1
               break
@@ -815,7 +801,6 @@ jobs:
             echo "All split APK build attempts failed."
             exit 1
           fi
-
 
       # =========================================================
       # 24. Build signed AAB
@@ -849,7 +834,6 @@ jobs:
             exit 1
           fi
 
-
       # =========================================================
       # 25. Verify APK and AAB files
       # =========================================================
@@ -866,23 +850,19 @@ jobs:
 
           APK_COUNT=$(find "$APK_DIR" \
             -maxdepth 1 \
-            -name "*-release.apk" \
-            | wc -l)
+            -name "*-release.apk" | wc -l)
 
           if [ "$APK_COUNT" -lt 1 ]; then
             echo "ERROR: No split APK files found."
             exit 1
           fi
 
-          test -f \
-            build/app/outputs/bundle/release/app-release.aab
+          test -f build/app/outputs/bundle/release/app-release.aab
 
           echo "AAB:"
-          ls -lh \
-            build/app/outputs/bundle/release/app-release.aab
+          ls -lh build/app/outputs/bundle/release/app-release.aab
 
           echo "APK_AND_AAB_EXIST"
-
 
       # =========================================================
       # 26. Verify APK signatures
@@ -893,32 +873,23 @@ jobs:
 
           APKSIGNER=$(find "$ANDROID_HOME" \
             -name apksigner \
-            -type f \
-            | head -n 1)
+            -type f | head -n 1)
 
           if [ -z "$APKSIGNER" ]; then
             echo "ERROR: apksigner not found."
             exit 1
           fi
 
-          for APK in \
-            build/app/outputs/flutter-apk/*-release.apk
+          for APK in build/app/outputs/flutter-apk/*-release.apk
           do
-
-            echo "Checking signature:"
-            echo "$APK"
-
-            "$APKSIGNER" verify \
-              --verbose \
-              "$APK"
-
+            echo "Checking: $APK"
+            "$APKSIGNER" verify --verbose "$APK"
           done
 
           echo "ALL_APK_SIGNATURES_VERIFIED"
 
-
       # =========================================================
-      # 27. Upload all split APKs
+      # 27. Upload split APKs
       # =========================================================
       - name: Upload LifeMate APKs
         uses: actions/upload-artifact@v4
@@ -926,7 +897,6 @@ jobs:
           name: LifeMate-APKs
           path: build/app/outputs/flutter-apk/*-release.apk
           if-no-files-found: error
-
 
       # =========================================================
       # 28. Upload AAB
