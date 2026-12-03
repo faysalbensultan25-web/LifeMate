@@ -1,4 +1,4 @@
-name: Build LifeMate APK and AAB
+ name: Build LifeMate APK and AAB
 
 on:
   workflow_dispatch:
@@ -16,14 +16,14 @@ jobs:
     steps:
 
       # =========================================================
-      # 1. Checkout
+      # 1. CHECKOUT
       # =========================================================
       - name: Checkout repository
         uses: actions/checkout@v4
 
 
       # =========================================================
-      # 2. Java 17
+      # 2. JAVA 17
       # =========================================================
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -33,7 +33,7 @@ jobs:
 
 
       # =========================================================
-      # 3. Flutter
+      # 3. FLUTTER
       # =========================================================
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -43,14 +43,14 @@ jobs:
 
 
       # =========================================================
-      # 4. Flutter version
+      # 4. FLUTTER VERSION
       # =========================================================
       - name: Flutter version
         run: flutter --version
 
 
       # =========================================================
-      # 5. Backup custom Android files
+      # 5. BACKUP CUSTOM ANDROID FILES
       # =========================================================
       - name: Backup custom Android files
         run: |
@@ -58,27 +58,23 @@ jobs:
 
           mkdir -p /tmp/lifemate-backup
 
-          if [ ! -f android/app/build.gradle ]; then
-            echo "ERROR: android/app/build.gradle not found."
-            exit 1
-          fi
+          test -f android/app/build.gradle
 
           cp android/app/build.gradle \
             /tmp/lifemate-backup/build.gradle
 
-          if [ ! -f android/keystore/lifemate-release-new.jks.enc.b64 ]; then
-            echo "ERROR: New encrypted keystore not found."
-            exit 1
-          fi
+          test -s \
+            android/keystore/lifemate-release-new.jks.enc.b64
 
-          cp android/keystore/lifemate-release-new.jks.enc.b64 \
+          cp \
+            android/keystore/lifemate-release-new.jks.enc.b64 \
             /tmp/lifemate-backup/lifemate-release-new.jks.enc.b64
 
-          echo "ANDROID_BACKUP_COMPLETED"
+          echo "BACKUP_OK"
 
 
       # =========================================================
-      # 6. Generate fresh Android project
+      # 6. CREATE FRESH ANDROID PROJECT
       # =========================================================
       - name: Generate Android project
         run: |
@@ -92,63 +88,48 @@ jobs:
 
           rm -rf android
 
-          cp -R /tmp/lifemate_scaffold/android ./android
+          cp -R \
+            /tmp/lifemate_scaffold/android \
+            ./android
 
           rm -f android/app/build.gradle.kts
 
-          cp /tmp/lifemate-backup/build.gradle \
+          cp \
+            /tmp/lifemate-backup/build.gradle \
             android/app/build.gradle
 
           mkdir -p android/keystore
 
-          cp /tmp/lifemate-backup/lifemate-release-new.jks.enc.b64 \
+          cp \
+            /tmp/lifemate-backup/lifemate-release-new.jks.enc.b64 \
             android/keystore/lifemate-release-new.jks.enc.b64
 
-          echo "ANDROID_PROJECT_GENERATED"
+          echo "ANDROID_PROJECT_OK"
 
 
       # =========================================================
-      # 7. Verify encrypted keystore
-      # =========================================================
-      - name: Verify encrypted keystore
-        run: |
-          set -e
-
-          test -s \
-            android/keystore/lifemate-release-new.jks.enc.b64
-
-          echo "ENCRYPTED_KEYSTORE_FOUND"
-
-
-      # =========================================================
-      # 8. Install ImageMagick
+      # 7. INSTALL IMAGEMAGICK
       # =========================================================
       - name: Install ImageMagick
         run: |
           set -e
 
           sudo apt-get update
-
           sudo apt-get install -y imagemagick
 
           convert --version
 
-          echo "IMAGEMAGICK_INSTALLED"
+          echo "IMAGEMAGICK_OK"
 
 
       # =========================================================
-      # 9. Set LifeMate launcher icon
+      # 8. SET LAUNCHER ICON
       # =========================================================
       - name: Set LifeMate launcher icon
         run: |
           set -e
 
-          ICON_SOURCE="lifemate_icon.png"
-
-          if [ ! -f "$ICON_SOURCE" ]; then
-            echo "ERROR: lifemate_icon.png not found."
-            exit 1
-          fi
+          test -f lifemate_icon.png
 
           mkdir -p android/app/src/main/res/mipmap-mdpi
           mkdir -p android/app/src/main/res/mipmap-hdpi
@@ -156,70 +137,35 @@ jobs:
           mkdir -p android/app/src/main/res/mipmap-xxhdpi
           mkdir -p android/app/src/main/res/mipmap-xxxhdpi
 
-          convert "$ICON_SOURCE" -resize 48x48 \
+          convert lifemate_icon.png -resize 48x48 \
             android/app/src/main/res/mipmap-mdpi/ic_launcher.png
 
-          convert "$ICON_SOURCE" -resize 72x72 \
+          convert lifemate_icon.png -resize 72x72 \
             android/app/src/main/res/mipmap-hdpi/ic_launcher.png
 
-          convert "$ICON_SOURCE" -resize 96x96 \
+          convert lifemate_icon.png -resize 96x96 \
             android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
 
-          convert "$ICON_SOURCE" -resize 144x144 \
+          convert lifemate_icon.png -resize 144x144 \
             android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
 
-          convert "$ICON_SOURCE" -resize 192x192 \
+          convert lifemate_icon.png -resize 192x192 \
             android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 
           for density in mdpi hdpi xhdpi xxhdpi xxxhdpi
           do
             cp \
-              "android/app/src/main/res/mipmap-$density/ic_launcher.png" \
-              "android/app/src/main/res/mipmap-$density/ic_launcher_round.png"
+              android/app/src/main/res/mipmap-$density/ic_launcher.png \
+              android/app/src/main/res/mipmap-$density/ic_launcher_round.png
           done
 
-          echo "LAUNCHER_ICON_CONFIGURED"
+          echo "ICON_OK"
 
 
       # =========================================================
-      # 10. Flutter pub get
+      # 9. CREATE ANIMATED FLOATING BUTTON
       # =========================================================
-      - name: Flutter pub get
-        run: flutter pub get
-
-
-      # =========================================================
-      # 11. Verify launcher icon
-      # =========================================================
-      - name: Verify launcher icon
-        run: |
-          set -e
-
-          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi
-          do
-            test -f \
-              "android/app/src/main/res/mipmap-$density/ic_launcher.png"
-          done
-
-          echo "LAUNCHER_ICON_VERIFIED"
-
-
-      # =========================================================
-      # 12. Verify Android manifest
-      # =========================================================
-      - name: Verify Android manifest
-        run: |
-          set -e
-
-          test -f android/app/src/main/AndroidManifest.xml
-
-          echo "MANIFEST_FOUND"
-
-
-      # =========================================================
-      # 13. Create GIF animation + Floating Home Button
-      # =========================================================
-      - name: Create GIF animation and Floating Home Button
+      - name: Create LifeMate animated floating button
         run: |
           set -e
 
@@ -229,24 +175,23 @@ jobs:
           mkdir -p "$PACKAGE_DIR"
           mkdir -p "$DRAWABLE_DIR"
 
-          GIF_SOURCE="assets/lifemate_animated.gif"
+          test -s assets/lifemate_animated.gif
 
-          if [ ! -s "$GIF_SOURCE" ]; then
-            echo "ERROR: $GIF_SOURCE not found."
-            exit 1
-          fi
-
-          convert "$GIF_SOURCE" \
+          convert \
+            assets/lifemate_animated.gif \
             -coalesce \
-            -resize '128x128>' \
+            -resize '96x96>' \
             "$DRAWABLE_DIR/lifemate_frame_%03d.png"
 
-          FRAME_COUNT=$(find "$DRAWABLE_DIR" \
-            -maxdepth 1 \
-            -name 'lifemate_frame_*.png' | wc -l)
+          FRAME_COUNT=$(
+            find "$DRAWABLE_DIR" \
+              -maxdepth 1 \
+              -name "lifemate_frame_*.png" |
+            wc -l
+          )
 
           if [ "$FRAME_COUNT" -lt 2 ]; then
-            echo "ERROR: GIF must contain at least 2 frames."
+            echo "ERROR: Animated GIF needs at least 2 frames."
             exit 1
           fi
 
@@ -261,35 +206,42 @@ jobs:
               folder.glob("lifemate_frame_*.png")
           )
 
-          xml = [
+          lines = [
               '<?xml version="1.0" encoding="utf-8"?>',
               '<animation-list xmlns:android="http://schemas.android.com/apk/res/android"',
               '    android:oneshot="false">'
           ]
 
           for frame in frames:
-              name = frame.stem
-
-              xml.append(
-                  f'    <item android:drawable="@drawable/{name}" android:duration="100" />'
+              lines.append(
+                  f'    <item android:drawable="@drawable/{frame.stem}" android:duration="100" />'
               )
 
-          xml.append('</animation-list>')
+          lines.append("</animation-list>")
 
           (
               folder / "lifemate_animation.xml"
           ).write_text(
-              "\n".join(xml) + "\n"
+              "\n".join(lines) + "\n"
           )
 
-          print("GIF frames:", len(frames))
-          print("Android animation XML created.")
+          print(
+              "Animation frames:",
+              len(frames)
+          )
           PY
 
+          echo "ANIMATION_OK"
 
-          # =====================================================
-          # MainActivity.kt
-          # =====================================================
+
+      # =========================================================
+      # 10. MAIN ACTIVITY
+      # =========================================================
+      - name: Create MainActivity
+        run: |
+          set -e
+
+          PACKAGE_DIR="android/app/src/main/kotlin/com/lifemate/lifemate"
 
           cat > "$PACKAGE_DIR/MainActivity.kt" <<'EOF'
           package com.lifemate.lifemate
@@ -342,44 +294,35 @@ jobs:
                                   } else {
 
                                       result.success(true)
-
                                   }
 
                               } else {
 
                                   result.success(true)
-
                               }
                           }
 
-
                           "startFloatingService" -> {
+
+                              val intent = Intent(
+                                  this,
+                                  LifeMateFloatingService::class.java
+                              )
 
                               if (
                                   Build.VERSION.SDK_INT >=
                                   Build.VERSION_CODES.O
                               ) {
 
-                                  startForegroundService(
-                                      Intent(
-                                          this,
-                                          LifeMateFloatingService::class.java
-                                      )
-                                  )
+                                  startForegroundService(intent)
 
                               } else {
 
-                                  startService(
-                                      Intent(
-                                          this,
-                                          LifeMateFloatingService::class.java
-                                      )
-                                  )
+                                  startService(intent)
                               }
 
                               result.success(true)
                           }
-
 
                           "stopFloatingService" -> {
 
@@ -393,7 +336,6 @@ jobs:
                               result.success(true)
                           }
 
-
                           else -> result.notImplemented()
                       }
                   }
@@ -401,10 +343,17 @@ jobs:
           }
           EOF
 
+          echo "MAIN_ACTIVITY_OK"
 
-          # =====================================================
-          # LifeMateFloatingService.kt
-          # =====================================================
+
+      # =========================================================
+      # 11. FLOATING SERVICE
+      # =========================================================
+      - name: Create Floating Home Service
+        run: |
+          set -e
+
+          PACKAGE_DIR="android/app/src/main/kotlin/com/lifemate/lifemate"
 
           cat > "$PACKAGE_DIR/LifeMateFloatingService.kt" <<'EOF'
           package com.lifemate.lifemate
@@ -428,9 +377,7 @@ jobs:
           class LifeMateFloatingService : Service() {
 
               private lateinit var windowManager: WindowManager
-
               private var floatingView: ImageView? = null
-
 
               override fun onCreate() {
 
@@ -450,6 +397,7 @@ jobs:
                           .setSmallIcon(
                               android.R.drawable.ic_menu_view
                           )
+                          .setOngoing(true)
                           .build()
 
                   startForeground(
@@ -460,6 +408,14 @@ jobs:
                   showFloatingButton()
               }
 
+              override fun onStartCommand(
+                  intent: Intent?,
+                  flags: Int,
+                  startId: Int
+              ): Int {
+
+                  return START_STICKY
+              }
 
               private fun showFloatingButton() {
 
@@ -473,17 +429,14 @@ jobs:
                       ) {
 
                           stopSelf()
-
                           return
                       }
                   }
-
 
                   windowManager =
                       getSystemService(
                           Context.WINDOW_SERVICE
                       ) as WindowManager
-
 
                   val button = ImageView(this)
 
@@ -494,18 +447,13 @@ jobs:
                   button.scaleType =
                       ImageView.ScaleType.FIT_CENTER
 
-
                   val animation =
-                      button.background
-                          as AnimationDrawable
-
+                      button.background as AnimationDrawable
 
                   val params =
                       WindowManager.LayoutParams(
-
-                          64,
-                          64,
-
+                          68,
+                          68,
                           if (
                               Build.VERSION.SDK_INT >=
                               Build.VERSION_CODES.O
@@ -515,27 +463,21 @@ jobs:
                           else
                               WindowManager.LayoutParams
                                   .TYPE_PHONE,
-
                           WindowManager.LayoutParams
                               .FLAG_NOT_FOCUSABLE,
-
                           PixelFormat.TRANSLUCENT
                       )
-
 
                   params.gravity =
                       Gravity.CENTER_VERTICAL or
                       Gravity.RIGHT
 
-                  params.x = 20
-
+                  params.x = 16
 
                   var initialX = 0
                   var initialY = 0
-
                   var initialTouchX = 0f
                   var initialTouchY = 0f
-
 
                   button.setOnTouchListener { _, event ->
 
@@ -555,7 +497,6 @@ jobs:
                               true
                           }
 
-
                           MotionEvent.ACTION_MOVE -> {
 
                               params.x =
@@ -572,7 +513,6 @@ jobs:
                                       initialTouchY
                                   ).toInt()
 
-
                               windowManager.updateViewLayout(
                                   button,
                                   params
@@ -580,7 +520,6 @@ jobs:
 
                               true
                           }
-
 
                           MotionEvent.ACTION_UP -> {
 
@@ -596,43 +535,39 @@ jobs:
                                       initialTouchY
                                   )
 
-
                               if (
                                   dx < 20 &&
                                   dy < 20
                               ) {
 
-                                  val intent =
+                                  val launchIntent =
                                       packageManager
                                           .getLaunchIntentForPackage(
                                               packageName
                                           )
 
+                                  if (
+                                      launchIntent != null
+                                  ) {
 
-                                  intent?.addFlags(
+                                      launchIntent.addFlags(
+                                          Intent.FLAG_ACTIVITY_NEW_TASK or
+                                          Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                          Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                      )
 
-                                      Intent.FLAG_ACTIVITY_NEW_TASK or
-
-                                      Intent.FLAG_ACTIVITY_CLEAR_TOP or
-
-                                      Intent.FLAG_ACTIVITY_SINGLE_TOP
-                                  )
-
-
-                                  if (intent != null) {
-
-                                      startActivity(intent)
+                                      startActivity(
+                                          launchIntent
+                                      )
                                   }
                               }
 
                               true
                           }
 
-
                           else -> false
                       }
                   }
-
 
                   windowManager.addView(
                       button,
@@ -644,7 +579,6 @@ jobs:
                   animation.start()
               }
 
-
               private fun createNotificationChannel() {
 
                   if (
@@ -654,28 +588,25 @@ jobs:
 
                       val channel =
                           NotificationChannel(
-
                               "lifemate_floating_channel",
-
                               "LifeMate Floating Button",
-
                               NotificationManager
                                   .IMPORTANCE_LOW
                           )
 
+                      channel.description =
+                          "LifeMate floating home button"
 
                       val manager =
                           getSystemService(
                               NotificationManager::class.java
                           )
 
-
                       manager.createNotificationChannel(
                           channel
                       )
                   }
               }
-
 
               override fun onDestroy() {
 
@@ -688,19 +619,16 @@ jobs:
                                   as? AnimationDrawable
                           )?.stop()
 
-
                           windowManager.removeView(it)
 
                       } catch (_: Exception) {
                       }
                   }
 
-
                   floatingView = null
 
                   super.onDestroy()
               }
-
 
               override fun onBind(
                   intent: Intent?
@@ -711,13 +639,13 @@ jobs:
           }
           EOF
 
-          echo "FLOATING_BUTTON_AND_GIF_CONFIGURED"
+          echo "FLOATING_SERVICE_OK"
 
 
       # =========================================================
-      # 14. Configure Android permissions
+      # 12. CONFIGURE MANIFEST
       # =========================================================
-      - name: Configure Android permissions
+      - name: Configure Android manifest
         run: |
           set -e
 
@@ -730,33 +658,23 @@ jobs:
 
           content = file.read_text()
 
-
           permissions = [
-
               '<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />',
-
               '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
-
               '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />',
-
               '<uses-permission android:name="android.permission.READ_CONTACTS" />',
           ]
-
 
           for permission in permissions:
 
               if permission not in content:
 
                   content = content.replace(
-
-                      '<application',
-
+                      "<application",
                       permission +
-                      '\n\n    <application',
-
+                      "\n\n    <application",
                       1
                   )
-
 
           service = '''
               <service
@@ -770,34 +688,28 @@ jobs:
               </service>
           '''
 
-
           if (
               'android:name=".LifeMateFloatingService"'
               not in content
           ):
 
               content = content.replace(
-
-                  '</application>',
-
+                  "</application>",
                   service +
-                  '\n    </application>',
-
+                  "\n    </application>",
                   1
               )
 
-
           file.write_text(content)
 
+          print("MANIFEST_OK")
           PY
 
-          echo "ANDROID_PERMISSIONS_CONFIGURED"
-
 
       # =========================================================
-      # 15. Force compileSdk 36
+      # 13. FORCE COMPILE SDK 36
       # =========================================================
-      - name: Force app compileSdk 36
+      - name: Force compileSdk 36
         run: |
           set -e
 
@@ -819,16 +731,14 @@ jobs:
 
           file.write_text(content)
 
-          print(
-              "Application compileSdk set to 36."
-          )
+          print("COMPILE_SDK_36_OK")
           PY
 
 
       # =========================================================
-      # 16. Plugin compileSdk 36
+      # 14. FIX FLUTTER PLUGINS COMPILE SDK
       # =========================================================
-      - name: Force Flutter plugin compileSdk 36
+      - name: Fix Flutter plugin compileSdk
         run: |
           set -e
 
@@ -848,30 +758,26 @@ jobs:
               "flutter_plugin_android_lifecycle",
           ]
 
-
           for name in targets:
 
               for folder in pub_root.glob(
                   f"{name}-*"
               ):
 
-                  android_folder =
-                      folder / "android"
+                  android_folder = folder / "android"
 
                   if not android_folder.exists():
                       continue
 
-
-                  for file in android_folder.glob(
+                  for gradle_file in android_folder.glob(
                       "build.gradle*"
                   ):
 
-                      content = file.read_text()
+                      content = gradle_file.read_text()
 
                       original = content
 
-
-                      if file.name.endswith(".kts"):
+                      if gradle_file.name.endswith(".kts"):
 
                           content = re.sub(
                               r'compileSdk\s*(?:=)?\s*'
@@ -889,29 +795,25 @@ jobs:
                               content
                           )
 
-
                       if content != original:
 
-                          file.write_text(
+                          gradle_file.write_text(
                               content
                           )
 
                           print(
                               "Updated:",
-                              file
+                              gradle_file
                           )
 
-
-          print(
-              "PLUGIN_COMPILESDK_CONFIGURED"
-          )
+          print("PLUGIN_COMPILESDK_OK")
           PY
 
 
       # =========================================================
-      # 17. Decrypt keystore
+      # 15. DECRYPT KEYSTORE
       # =========================================================
-      - name: Decrypt new keystore
+      - name: Decrypt release keystore
         env:
           LIFEMATE_KEYSTORE_ENCRYPTION_PASSWORD: ${{ secrets.LIFEMATE_KEYSTORE_ENCRYPTION_PASSWORD }}
 
@@ -922,7 +824,6 @@ jobs:
             android/keystore/lifemate-release-new.jks.enc.b64 \
             > /tmp/lifemate-release-new.jks.enc
 
-
           openssl enc \
             -d \
             -aes-256-cbc \
@@ -931,18 +832,16 @@ jobs:
             -out android/keystore/lifemate-release-new.jks \
             -pass env:LIFEMATE_KEYSTORE_ENCRYPTION_PASSWORD
 
-
           test -s \
             android/keystore/lifemate-release-new.jks
 
-
-          echo "NEW_KEYSTORE_DECRYPTED"
+          echo "KEYSTORE_DECRYPTED"
 
 
       # =========================================================
-      # 18. Verify keystore
+      # 16. VERIFY KEYSTORE
       # =========================================================
-      - name: Verify new keystore
+      - name: Verify release keystore
         env:
           LIFEMATE_KEYSTORE_PASSWORD: ${{ secrets.LIFEMATE_KEYSTORE_PASSWORD }}
 
@@ -958,7 +857,7 @@ jobs:
 
 
       # =========================================================
-      # 19. Verify signing configuration
+      # 17. VERIFY SIGNING CONFIG
       # =========================================================
       - name: Verify signing configuration
         run: |
@@ -973,41 +872,24 @@ jobs:
           grep -n "keyAlias" \
             android/app/build.gradle
 
-          echo "SIGNING_CONFIGURATION_VERIFIED"
+          echo "SIGNING_CONFIG_OK"
 
 
       # =========================================================
-      # 20. Flutter clean
+      # 18. PUB GET
       # =========================================================
       - name: Flutter clean
         run: flutter clean
 
 
-      # =========================================================
-      # 21. Pub get
-      # =========================================================
-      - name: Flutter pub get again
+      - name: Flutter pub get
         run: flutter pub get
 
 
       # =========================================================
-      # 22. Gradle dependencies
+      # 19. BUILD ARM64 APK
       # =========================================================
-      - name: Download Gradle dependencies
-        run: |
-          set -e
-
-          cd android
-
-          ./gradlew dependencies --no-daemon
-
-          cd ..
-
-
-      # =========================================================
-      # 23. Build signed split APKs
-      # =========================================================
-      - name: Build signed split APKs
+      - name: Build installable ARM64 APK
         env:
           LIFEMATE_KEYSTORE_PASSWORD: ${{ secrets.LIFEMATE_KEYSTORE_PASSWORD }}
           LIFEMATE_KEY_PASSWORD: ${{ secrets.LIFEMATE_KEY_PASSWORD }}
@@ -1015,199 +897,56 @@ jobs:
         run: |
           set -e
 
-          SUCCESS=0
+          flutter build apk \
+            --release \
+            --target-platform android-arm64 \
+            --tree-shake-icons
 
-          for attempt in 1 2 3 4 5
-          do
+          test -f \
+            build/app/outputs/flutter-apk/app-release.apk
 
-            echo \
-              "SIGNED SPLIT APK BUILD ATTEMPT: $attempt"
-
-            if flutter build apk \
-              --release \
-              --split-per-abi
-            then
-
-              SUCCESS=1
-
-              break
-
-            fi
-
-
-            if [ "$attempt" -lt 5 ]; then
-              sleep 10
-            fi
-
-          done
-
-
-          if [ "$SUCCESS" -ne 1 ]; then
-
-            echo \
-              "All split APK build attempts failed."
-
-            exit 1
-
-          fi
-
-
-      # =========================================================
-      # 24. Build signed AAB
-      # =========================================================
-      - name: Build signed AAB
-        env:
-          LIFEMATE_KEYSTORE_PASSWORD: ${{ secrets.LIFEMATE_KEYSTORE_PASSWORD }}
-          LIFEMATE_KEY_PASSWORD: ${{ secrets.LIFEMATE_KEY_PASSWORD }}
-
-        run: |
-          set -e
-
-          SUCCESS=0
-
-          for attempt in 1 2 3 4 5
-          do
-
-            echo \
-              "SIGNED AAB BUILD ATTEMPT: $attempt"
-
-            if flutter build appbundle \
-              --release
-            then
-
-              SUCCESS=1
-
-              break
-
-            fi
-
-
-            if [ "$attempt" -lt 5 ]; then
-              sleep 10
-            fi
-
-          done
-
-
-          if [ "$SUCCESS" -ne 1 ]; then
-
-            echo \
-              "All AAB build attempts failed."
-
-            exit 1
-
-          fi
-
-
-      # =========================================================
-      # 25. Basic APK/AAB verification
-      # =========================================================
-      - name: Verify APK and AAB files
-        run: |
-          set -e
-
-          APK_DIR="build/app/outputs/flutter-apk"
-
-          test -d "$APK_DIR"
-
-
-          echo "Generated APK files:"
+          echo "ARM64_APK_BUILT"
 
           ls -lh \
-            "$APK_DIR"/*-release.apk
+            build/app/outputs/flutter-apk/app-release.apk
 
 
-          APK_COUNT=$(find "$APK_DIR" \
-            -maxdepth 1 \
-            -name "*-release.apk" |
-            wc -l)
+      # =========================================================
+      # 20. BUILD AAB - ARM + ARM64 ONLY
+      # =========================================================
+      - name: Build optimized AAB
+        env:
+          LIFEMATE_KEYSTORE_PASSWORD: ${{ secrets.LIFEMATE_KEYSTORE_PASSWORD }}
+          LIFEMATE_KEY_PASSWORD: ${{ secrets.LIFEMATE_KEY_PASSWORD }}
 
+        run: |
+          set -e
 
-          if [ "$APK_COUNT" -lt 1 ]; then
+          rm -rf build/split-debug-info
 
-            echo \
-              "ERROR: No split APK files found."
+          mkdir -p build/split-debug-info
 
-            exit 1
-
-          fi
-
+          flutter build appbundle \
+            --release \
+            --target-platform android-arm,android-arm64 \
+            --tree-shake-icons \
+            --obfuscate \
+            --split-debug-info=build/split-debug-info
 
           test -f \
             build/app/outputs/bundle/release/app-release.aab
 
-
-          echo "AAB:"
+          echo "OPTIMIZED_AAB_BUILT"
 
           ls -lh \
             build/app/outputs/bundle/release/app-release.aab
 
 
-          echo "APK_AND_AAB_EXIST"
-
-
       # =========================================================
-      # 26. Check APK package structure
+      # 21. FIND APK SIGNER
       # =========================================================
-      - name: Inspect APK package structure
-        run: |
-          set -e
-
-          sudo apt-get update
-
-          sudo apt-get install -y \
-            aapt2 \
-            unzip
-
-
-          echo "=============================="
-          echo "APK FILES"
-          echo "=============================="
-
-          ls -lh \
-            build/app/outputs/flutter-apk/*-release.apk
-
-
-          echo "=============================="
-          echo "APK STRUCTURE"
-          echo "=============================="
-
-
-          for APK in \
-            build/app/outputs/flutter-apk/*-release.apk
-          do
-
-            echo ""
-            echo "--------------------------------"
-            echo "Checking: $APK"
-            echo "--------------------------------"
-
-            unzip -t "$APK" > /dev/null
-
-            echo "ZIP_STRUCTURE_OK"
-
-
-            echo "AndroidManifest check:"
-
-            if command -v aapt2 >/dev/null 2>&1
-            then
-
-              aapt2 dump badging "$APK" | head -40
-
-            else
-
-              echo \
-                "aapt2 not available"
-
-            fi
-
-          done
-
-
-      # =========================================================
-      # 27. Verify APK signatures
-      # =========================================================
-      - name: Verify APK signatures
+      - name: Find apksigner
+        id: find_apksigner
         run: |
           set -e
 
@@ -1215,198 +954,158 @@ jobs:
             -name apksigner \
             -type f |
             head -n 1)
-
 
           if [ -z "$APKSIGNER" ]; then
-
-            echo \
-              "ERROR: apksigner not found."
-
+            echo "ERROR: apksigner not found."
             exit 1
-
           fi
 
+          echo "path=$APKSIGNER" >> "$GITHUB_OUTPUT"
 
-          echo "Using apksigner:"
-          echo "$APKSIGNER"
-
-
-          for APK in \
-            build/app/outputs/flutter-apk/*-release.apk
-          do
-
-            echo ""
-            echo "================================"
-            echo "SIGNATURE CHECK"
-            echo "$APK"
-            echo "================================"
-
-            "$APKSIGNER" verify \
-              --verbose \
-              "$APK"
-
-          done
-
-
-          echo "ALL_APK_SIGNATURES_VERIFIED"
+          echo "APKSIGNER_FOUND"
 
 
       # =========================================================
-      # 28. Verify APK signing certificate
+      # 22. VERIFY APK
       # =========================================================
-      - name: Verify APK certificate
+      - name: Verify ARM64 APK
         run: |
           set -e
 
-          APKSIGNER=$(find "$ANDROID_HOME" \
-            -name apksigner \
+          APKSIGNER="${{ steps.find_apksigner.outputs.path }}"
+
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+
+          test -f "$APK"
+
+          unzip -t "$APK" > /dev/null
+
+          "$APKSIGNER" verify \
+            --verbose \
+            "$APK"
+
+          "$APKSIGNER" verify \
+            --print-certs \
+            "$APK"
+
+          echo "ARM64_APK_SIGNATURE_OK"
+
+
+      # =========================================================
+      # 23. VERIFY PACKAGE
+      # =========================================================
+      - name: Verify APK package
+        run: |
+          set -e
+
+          AAPT=$(find "$ANDROID_HOME" \
+            -name aapt \
             -type f |
             head -n 1)
 
+          if [ -z "$AAPT" ]; then
+            echo "ERROR: aapt not found."
+            exit 1
+          fi
 
-          for APK in \
-            build/app/outputs/flutter-apk/*-release.apk
-          do
+          APK="build/app/outputs/flutter-apk/app-release.apk"
 
-            echo ""
-            echo "================================"
-            echo "CERTIFICATE"
-            echo "$APK"
-            echo "================================"
+          echo "=============================="
+          echo "PACKAGE INFORMATION"
+          echo "=============================="
 
-            "$APKSIGNER" verify \
-              --print-certs \
-              "$APK"
+          "$AAPT" dump badging "$APK" |
+            grep "^package:"
 
-          done
+          "$AAPT" dump badging "$APK" |
+            grep "^application:"
+
+          "$AAPT" dump badging "$APK" |
+            grep -E \
+            "sdkVersion:|targetSdkVersion:" \
+            || true
+
+          "$AAPT" dump badging "$APK" |
+            grep \
+            "name='com.lifemate.lifemate'"
+
+          echo "PACKAGE_VERIFICATION_OK"
 
 
       # =========================================================
-      # 29. Verify APK Android package name
+      # 24. VERIFY AAB
       # =========================================================
-      - name: Verify APK package name
+      - name: Verify AAB
         run: |
           set -e
 
-          APK_DIR="build/app/outputs/flutter-apk"
+          AAB="build/app/outputs/bundle/release/app-release.aab"
 
+          test -f "$AAB"
 
-          for APK in \
-            "$APK_DIR"/*-release.apk
-          do
+          unzip -t "$AAB" > /dev/null
 
-            echo ""
-            echo "Checking package:"
-            echo "$APK"
+          echo "AAB_STRUCTURE_OK"
 
-
-            PACKAGE_INFO=$(
-              aapt2 dump badging "$APK" |
-              grep "^package:"
-            )
-
-
-            echo "$PACKAGE_INFO"
-
-
-            echo "$PACKAGE_INFO" |
-              grep \
-              "name='com.lifemate.lifemate'"
-
-
-            echo "PACKAGE_NAME_OK"
-
-          done
+          ls -lh "$AAB"
 
 
       # =========================================================
-      # 30. Verify APK min/target SDK
+      # 25. SHOW FINAL FILE SIZES
       # =========================================================
-      - name: Verify APK SDK configuration
+      - name: Final build summary
         run: |
           set -e
 
-          APK_DIR="build/app/outputs/flutter-apk"
+          echo ""
+          echo "========================================"
+          echo "LIFEMATE FINAL BUILD"
+          echo "========================================"
 
+          echo ""
+          echo "ARM64 APK:"
+          ls -lh \
+            build/app/outputs/flutter-apk/app-release.apk
 
-          for APK in \
-            "$APK_DIR"/*-release.apk
-          do
+          echo ""
+          echo "AAB:"
+          ls -lh \
+            build/app/outputs/bundle/release/app-release.aab
 
-            echo ""
-            echo "SDK information:"
-            echo "$APK"
-
-
-            aapt2 dump badging "$APK" |
-              grep "^sdkVersion:" ||
-              true
-
-
-            aapt2 dump badging "$APK" |
-              grep "^targetSdkVersion:" ||
-              true
-
-          done
+          echo ""
+          echo "========================================"
+          echo "BUILD VERIFICATION COMPLETE"
+          echo "========================================"
 
 
       # =========================================================
-      # 31. Verify AndroidManifest inside APK
+      # 26. UPLOAD ARM64 APK
       # =========================================================
-      - name: Verify packaged AndroidManifest
-        run: |
-          set -e
-
-          APK_DIR="build/app/outputs/flutter-apk"
-
-
-          for APK in \
-            "$APK_DIR"/*-release.apk
-          do
-
-            echo ""
-            echo "Manifest check:"
-            echo "$APK"
-
-
-            aapt2 dump badging "$APK" |
-              grep "^application:"
-
-
-            aapt2 dump badging "$APK" |
-              grep "^package:"
-
-
-            echo "PACKAGED_MANIFEST_OK"
-
-          done
-
-
-      # =========================================================
-      # 32. Upload APKs
-      # =========================================================
-      - name: Upload LifeMate APKs
+      - name: Upload LifeMate ARM64 APK
         uses: actions/upload-artifact@v4
-
         with:
-          name: LifeMate-APKs
-
-          path:
-            build/app/outputs/flutter-apk/*-release.apk
-
+          name: LifeMate-APK-ARM64
+          path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
 
 
       # =========================================================
-      # 33. Upload AAB
+      # 27. UPLOAD AAB
       # =========================================================
       - name: Upload LifeMate AAB
         uses: actions/upload-artifact@v4
-
         with:
           name: LifeMate-AAB
-
-          path:
-            build/app/outputs/bundle/release/app-release.aab
-
+          path: build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+
+
+      # =========================================================
+      # 28. UPLOAD DEBUG INFO
+      # =========================================================
+      - name: Upload LifeMate debug information
+        uses: actions/upload-artifact@v4
+        with:
+          name: LifeMate-Debug-Info
+          path: build/split-debug-info
+          if-no-files-found: ignore
