@@ -1,3 +1,4 @@
+
 name: Build LifeMate APK and AAB
 
 on:
@@ -14,44 +15,29 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-
-      # =========================================================
       # 1. CHECKOUT
-      # =========================================================
       - name: Checkout repository
         uses: actions/checkout@v4
 
-
-      # =========================================================
       # 2. JAVA 17
-      # =========================================================
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-
-      # =========================================================
       # 3. FLUTTER
-      # =========================================================
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
-
-      # =========================================================
       # 4. FLUTTER VERSION
-      # =========================================================
       - name: Flutter version
         run: flutter --version
 
-
-      # =========================================================
       # 5. BACKUP CUSTOM ANDROID FILES
-      # =========================================================
       - name: Backup custom Android files
         run: |
           set -e
@@ -63,19 +49,14 @@ jobs:
           cp android/app/build.gradle \
             /tmp/lifemate-backup/build.gradle
 
-          test -s \
-            android/keystore/lifemate-release-new.jks.enc.b64
+          test -s android/keystore/lifemate-release-new.jks.enc.b64
 
-          cp \
-            android/keystore/lifemate-release-new.jks.enc.b64 \
+          cp android/keystore/lifemate-release-new.jks.enc.b64 \
             /tmp/lifemate-backup/lifemate-release-new.jks.enc.b64
 
           echo "BACKUP_OK"
 
-
-      # =========================================================
       # 6. CREATE FRESH ANDROID PROJECT
-      # =========================================================
       - name: Generate Android project
         run: |
           set -e
@@ -88,28 +69,21 @@ jobs:
 
           rm -rf android
 
-          cp -R \
-            /tmp/lifemate_scaffold/android \
-            ./android
+          cp -R /tmp/lifemate_scaffold/android ./android
 
           rm -f android/app/build.gradle.kts
 
-          cp \
-            /tmp/lifemate-backup/build.gradle \
+          cp /tmp/lifemate-backup/build.gradle \
             android/app/build.gradle
 
           mkdir -p android/keystore
 
-          cp \
-            /tmp/lifemate-backup/lifemate-release-new.jks.enc.b64 \
+          cp /tmp/lifemate-backup/lifemate-release-new.jks.enc.b64 \
             android/keystore/lifemate-release-new.jks.enc.b64
 
           echo "ANDROID_PROJECT_OK"
 
-
-      # =========================================================
       # 7. INSTALL IMAGEMAGICK
-      # =========================================================
       - name: Install ImageMagick
         run: |
           set -e
@@ -121,10 +95,7 @@ jobs:
 
           echo "IMAGEMAGICK_OK"
 
-
-      # =========================================================
       # 8. SET LAUNCHER ICON
-      # =========================================================
       - name: Set LifeMate launcher icon
         run: |
           set -e
@@ -154,17 +125,13 @@ jobs:
 
           for density in mdpi hdpi xhdpi xxhdpi xxxhdpi
           do
-            cp \
-              android/app/src/main/res/mipmap-$density/ic_launcher.png \
+            cp android/app/src/main/res/mipmap-$density/ic_launcher.png \
               android/app/src/main/res/mipmap-$density/ic_launcher_round.png
           done
 
           echo "ICON_OK"
 
-
-      # =========================================================
       # 9. CREATE ANIMATED FLOATING BUTTON
-      # =========================================================
       - name: Create LifeMate animated floating button
         run: |
           set -e
@@ -177,8 +144,7 @@ jobs:
 
           test -s assets/lifemate_animated.gif
 
-          convert \
-            assets/lifemate_animated.gif \
+          convert assets/lifemate_animated.gif \
             -coalesce \
             -resize '96x96>' \
             "$DRAWABLE_DIR/lifemate_frame_%03d.png"
@@ -198,13 +164,8 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
 
-          folder = Path(
-              "android/app/src/main/res/drawable-nodpi"
-          )
-
-          frames = sorted(
-              folder.glob("lifemate_frame_*.png")
-          )
+          folder = Path("android/app/src/main/res/drawable-nodpi")
+          frames = sorted(folder.glob("lifemate_frame_*.png"))
 
           lines = [
               '<?xml version="1.0" encoding="utf-8"?>',
@@ -219,29 +180,22 @@ jobs:
 
           lines.append("</animation-list>")
 
-          (
-              folder / "lifemate_animation.xml"
-          ).write_text(
+          (folder / "lifemate_animation.xml").write_text(
               "\n".join(lines) + "\n"
           )
 
-          print(
-              "Animation frames:",
-              len(frames)
-          )
+          print("Animation frames:", len(frames))
           PY
 
           echo "ANIMATION_OK"
 
-
-      # =========================================================
-      # 10. MAIN ACTIVITY
-      # =========================================================
+      # 10. MAIN ACTIVITY - COMPLETE METHOD CHANNEL FIX
       - name: Create MainActivity
         run: |
           set -e
 
           PACKAGE_DIR="android/app/src/main/kotlin/com/lifemate/lifemate"
+          mkdir -p "$PACKAGE_DIR"
 
           cat > "$PACKAGE_DIR/MainActivity.kt" <<'EOF'
           package com.lifemate.lifemate
@@ -256,8 +210,31 @@ jobs:
 
           class MainActivity : FlutterActivity() {
 
-              private val CHANNEL =
-                  "com.lifemate/floating_home"
+              private val CHANNEL = "com.lifemate/floating_home"
+
+              private fun hasOverlayPermission(): Boolean {
+                  return Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+                      Settings.canDrawOverlays(this)
+              }
+
+              private fun startFloating() {
+                  val intent = Intent(
+                      this,
+                      LifeMateFloatingService::class.java
+                  )
+
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      startForegroundService(intent)
+                  } else {
+                      startService(intent)
+                  }
+              }
+
+              private fun stopFloating() {
+                  stopService(
+                      Intent(this, LifeMateFloatingService::class.java)
+                  )
+              }
 
               override fun configureFlutterEngine(
                   flutterEngine: FlutterEngine
@@ -271,68 +248,75 @@ jobs:
 
                       when (call.method) {
 
-                          "requestOverlayPermission" -> {
-
-                              if (
-                                  Build.VERSION.SDK_INT >=
-                                  Build.VERSION_CODES.M
-                              ) {
-
-                                  if (
-                                      !Settings.canDrawOverlays(this)
-                                  ) {
-
-                                      val intent = Intent(
-                                          Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                          Uri.parse(
-                                              "package:$packageName"
-                                          )
-                                      )
-
-                                      startActivity(intent)
-
-                                  } else {
-
-                                      result.success(true)
-                                  }
-
-                              } else {
-
-                                  result.success(true)
-                              }
+                          "isOverlayPermissionGranted" -> {
+                              result.success(hasOverlayPermission())
                           }
 
-                          "startFloatingService" -> {
+                          "requestOverlayPermission" -> {
+                              if (!hasOverlayPermission()) {
+                                  val intent = Intent(
+                                      Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                      Uri.parse("package:$packageName")
+                                  )
 
-                              val intent = Intent(
-                                  this,
-                                  LifeMateFloatingService::class.java
-                              )
-
-                              if (
-                                  Build.VERSION.SDK_INT >=
-                                  Build.VERSION_CODES.O
-                              ) {
-
-                                  startForegroundService(intent)
-
-                              } else {
-
-                                  startService(intent)
+                                  startActivity(intent)
                               }
 
                               result.success(true)
                           }
 
-                          "stopFloatingService" -> {
+                          "setFloatingEnabled" -> {
+                              val enabled =
+                                  call.argument<Boolean>("enabled") ?: false
 
-                              stopService(
-                                  Intent(
-                                      this,
-                                      LifeMateFloatingService::class.java
+                              if (enabled) {
+                                  if (!hasOverlayPermission()) {
+                                      result.error(
+                                          "OVERLAY_PERMISSION_DENIED",
+                                          "Overlay permission is not granted",
+                                          null
+                                      )
+                                  } else {
+                                      try {
+                                          startFloating()
+                                          result.success(true)
+                                      } catch (e: Exception) {
+                                          result.error(
+                                              "SERVICE_START_FAILED",
+                                              e.message,
+                                              null
+                                          )
+                                      }
+                                  }
+                              } else {
+                                  stopFloating()
+                                  result.success(true)
+                              }
+                          }
+
+                          "startFloatingService" -> {
+                              if (!hasOverlayPermission()) {
+                                  result.error(
+                                      "OVERLAY_PERMISSION_DENIED",
+                                      "Overlay permission is not granted",
+                                      null
                                   )
-                              )
+                              } else {
+                                  try {
+                                      startFloating()
+                                      result.success(true)
+                                  } catch (e: Exception) {
+                                      result.error(
+                                          "SERVICE_START_FAILED",
+                                          e.message,
+                                          null
+                                      )
+                                  }
+                              }
+                          }
 
+                          "stopFloatingService" -> {
+                              stopFloating()
                               result.success(true)
                           }
 
@@ -343,12 +327,9 @@ jobs:
           }
           EOF
 
-          echo "MAIN_ACTIVITY_OK"
+          echo "MAIN_ACTIVITY_FIXED"
 
-
-      # =========================================================
       # 11. FLOATING SERVICE
-      # =========================================================
       - name: Create Floating Home Service
         run: |
           set -e
@@ -380,7 +361,6 @@ jobs:
               private var floatingView: ImageView? = null
 
               override fun onCreate() {
-
                   super.onCreate()
 
                   createNotificationChannel()
@@ -391,19 +371,12 @@ jobs:
                           "lifemate_floating_channel"
                       )
                           .setContentTitle("LifeMate")
-                          .setContentText(
-                              "Floating Home Button is active"
-                          )
-                          .setSmallIcon(
-                              android.R.drawable.ic_menu_view
-                          )
+                          .setContentText("Floating Home Button is active")
+                          .setSmallIcon(android.R.drawable.ic_menu_view)
                           .setOngoing(true)
                           .build()
 
-                  startForeground(
-                      1001,
-                      notification
-                  )
+                  startForeground(1001, notification)
 
                   showFloatingButton()
               }
@@ -413,65 +386,41 @@ jobs:
                   flags: Int,
                   startId: Int
               ): Int {
-
                   return START_STICKY
               }
 
               private fun showFloatingButton() {
-
                   if (
-                      Build.VERSION.SDK_INT >=
-                      Build.VERSION_CODES.M
+                      Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+                      !Settings.canDrawOverlays(this)
                   ) {
-
-                      if (
-                          !Settings.canDrawOverlays(this)
-                      ) {
-
-                          stopSelf()
-                          return
-                      }
+                      stopSelf()
+                      return
                   }
 
                   windowManager =
-                      getSystemService(
-                          Context.WINDOW_SERVICE
-                      ) as WindowManager
+                      getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
                   val button = ImageView(this)
 
-                  button.setBackgroundResource(
-                      R.drawable.lifemate_animation
-                  )
-
-                  button.scaleType =
-                      ImageView.ScaleType.FIT_CENTER
+                  button.setBackgroundResource(R.drawable.lifemate_animation)
+                  button.scaleType = ImageView.ScaleType.FIT_CENTER
 
                   val animation =
                       button.background as AnimationDrawable
 
-                  val params =
-                      WindowManager.LayoutParams(
-                          68,
-                          68,
-                          if (
-                              Build.VERSION.SDK_INT >=
-                              Build.VERSION_CODES.O
-                          )
-                              WindowManager.LayoutParams
-                                  .TYPE_APPLICATION_OVERLAY
-                          else
-                              WindowManager.LayoutParams
-                                  .TYPE_PHONE,
-                          WindowManager.LayoutParams
-                              .FLAG_NOT_FOCUSABLE,
-                          PixelFormat.TRANSLUCENT
-                      )
+                  val params = WindowManager.LayoutParams(
+                      68,
+                      68,
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                          WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                      else
+                          WindowManager.LayoutParams.TYPE_PHONE,
+                      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                      PixelFormat.TRANSLUCENT
+                  )
 
-                  params.gravity =
-                      Gravity.CENTER_VERTICAL or
-                      Gravity.RIGHT
-
+                  params.gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
                   params.x = 16
 
                   var initialX = 0
@@ -480,85 +429,50 @@ jobs:
                   var initialTouchY = 0f
 
                   button.setOnTouchListener { _, event ->
-
                       when (event.action) {
 
                           MotionEvent.ACTION_DOWN -> {
-
                               initialX = params.x
                               initialY = params.y
-
-                              initialTouchX =
-                                  event.rawX
-
-                              initialTouchY =
-                                  event.rawY
-
+                              initialTouchX = event.rawX
+                              initialTouchY = event.rawY
                               true
                           }
 
                           MotionEvent.ACTION_MOVE -> {
+                              params.x = initialX -
+                                  (event.rawX - initialTouchX).toInt()
 
-                              params.x =
-                                  initialX -
-                                  (
-                                      event.rawX -
-                                      initialTouchX
-                                  ).toInt()
+                              params.y = initialY +
+                                  (event.rawY - initialTouchY).toInt()
 
-                              params.y =
-                                  initialY +
-                                  (
-                                      event.rawY -
-                                      initialTouchY
-                                  ).toInt()
-
-                              windowManager.updateViewLayout(
-                                  button,
-                                  params
-                              )
-
+                              windowManager.updateViewLayout(button, params)
                               true
                           }
 
                           MotionEvent.ACTION_UP -> {
+                              val dx = kotlin.math.abs(
+                                  event.rawX - initialTouchX
+                              )
 
-                              val dx =
-                                  kotlin.math.abs(
-                                      event.rawX -
-                                      initialTouchX
-                                  )
+                              val dy = kotlin.math.abs(
+                                  event.rawY - initialTouchY
+                              )
 
-                              val dy =
-                                  kotlin.math.abs(
-                                      event.rawY -
-                                      initialTouchY
-                                  )
-
-                              if (
-                                  dx < 20 &&
-                                  dy < 20
-                              ) {
-
+                              if (dx < 20 && dy < 20) {
                                   val launchIntent =
-                                      packageManager
-                                          .getLaunchIntentForPackage(
-                                              packageName
-                                          )
+                                      packageManager.getLaunchIntentForPackage(
+                                          packageName
+                                      )
 
-                                  if (
-                                      launchIntent != null
-                                  ) {
-
+                                  if (launchIntent != null) {
                                       launchIntent.addFlags(
                                           Intent.FLAG_ACTIVITY_NEW_TASK or
-                                          Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                                          Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                              Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                              Intent.FLAG_ACTIVITY_SINGLE_TOP
                                       )
 
-                                      startActivity(
-                                          launchIntent
-                                      )
+                                      startActivity(launchIntent)
                                   }
                               }
 
@@ -569,71 +483,42 @@ jobs:
                       }
                   }
 
-                  windowManager.addView(
-                      button,
-                      params
-                  )
-
+                  windowManager.addView(button, params)
                   floatingView = button
-
                   animation.start()
               }
 
               private fun createNotificationChannel() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val channel = NotificationChannel(
+                          "lifemate_floating_channel",
+                          "LifeMate Floating Button",
+                          NotificationManager.IMPORTANCE_LOW
+                      )
 
-                  if (
-                      Build.VERSION.SDK_INT >=
-                      Build.VERSION_CODES.O
-                  ) {
-
-                      val channel =
-                          NotificationChannel(
-                              "lifemate_floating_channel",
-                              "LifeMate Floating Button",
-                              NotificationManager
-                                  .IMPORTANCE_LOW
-                          )
-
-                      channel.description =
-                          "LifeMate floating home button"
+                      channel.description = "LifeMate floating home button"
 
                       val manager =
-                          getSystemService(
-                              NotificationManager::class.java
-                          )
+                          getSystemService(NotificationManager::class.java)
 
-                      manager.createNotificationChannel(
-                          channel
-                      )
+                      manager.createNotificationChannel(channel)
                   }
               }
 
               override fun onDestroy() {
-
                   floatingView?.let {
-
                       try {
-
-                          (
-                              it.background
-                                  as? AnimationDrawable
-                          )?.stop()
-
+                          (it.background as? AnimationDrawable)?.stop()
                           windowManager.removeView(it)
-
                       } catch (_: Exception) {
                       }
                   }
 
                   floatingView = null
-
                   super.onDestroy()
               }
 
-              override fun onBind(
-                  intent: Intent?
-              ): IBinder? {
-
+              override fun onBind(intent: Intent?): IBinder? {
                   return null
               }
           }
@@ -641,10 +526,7 @@ jobs:
 
           echo "FLOATING_SERVICE_OK"
 
-
-      # =========================================================
       # 12. CONFIGURE MANIFEST
-      # =========================================================
       - name: Configure Android manifest
         run: |
           set -e
@@ -652,10 +534,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
 
-          file = Path(
-              "android/app/src/main/AndroidManifest.xml"
-          )
-
+          file = Path("android/app/src/main/AndroidManifest.xml")
           content = file.read_text()
 
           permissions = [
@@ -666,13 +545,10 @@ jobs:
           ]
 
           for permission in permissions:
-
               if permission not in content:
-
                   content = content.replace(
                       "<application",
-                      permission +
-                      "\n\n    <application",
+                      permission + "\n\n    <application",
                       1
                   )
 
@@ -688,27 +564,18 @@ jobs:
               </service>
           '''
 
-          if (
-              'android:name=".LifeMateFloatingService"'
-              not in content
-          ):
-
+          if 'android:name=".LifeMateFloatingService"' not in content:
               content = content.replace(
                   "</application>",
-                  service +
-                  "\n    </application>",
+                  service + "\n    </application>",
                   1
               )
 
           file.write_text(content)
-
           print("MANIFEST_OK")
           PY
 
-
-      # =========================================================
       # 13. FORCE COMPILE SDK 36
-      # =========================================================
       - name: Force compileSdk 36
         run: |
           set -e
@@ -717,10 +584,7 @@ jobs:
           from pathlib import Path
           import re
 
-          file = Path(
-              "android/app/build.gradle"
-          )
-
+          file = Path("android/app/build.gradle")
           content = file.read_text()
 
           content = re.sub(
@@ -730,14 +594,10 @@ jobs:
           )
 
           file.write_text(content)
-
           print("COMPILE_SDK_36_OK")
           PY
 
-
-      # =========================================================
       # 14. FIX FLUTTER PLUGINS COMPILE SDK
-      # =========================================================
       - name: Fix Flutter plugin compileSdk
         run: |
           set -e
@@ -748,9 +608,7 @@ jobs:
           import re
 
           pub_root = Path(
-              os.path.expanduser(
-                  "~/.pub-cache/hosted/pub.dev"
-              )
+              os.path.expanduser("~/.pub-cache/hosted/pub.dev")
           )
 
           targets = [
@@ -759,64 +617,40 @@ jobs:
           ]
 
           for name in targets:
-
-              for folder in pub_root.glob(
-                  f"{name}-*"
-              ):
-
+              for folder in pub_root.glob(f"{name}-*"):
                   android_folder = folder / "android"
 
                   if not android_folder.exists():
                       continue
 
-                  for gradle_file in android_folder.glob(
-                      "build.gradle*"
-                  ):
-
+                  for gradle_file in android_folder.glob("build.gradle*"):
                       content = gradle_file.read_text()
-
                       original = content
 
                       if gradle_file.name.endswith(".kts"):
-
                           content = re.sub(
-                              r'compileSdk\s*(?:=)?\s*'
-                              r'(?:flutter\.compileSdkVersion|\d+)',
+                              r'compileSdk\s*(?:=)?\s*(?:flutter\.compileSdkVersion|\d+)',
                               'compileSdk = 36',
                               content
                           )
-
                       else:
-
                           content = re.sub(
-                              r'compileSdk(?:Version)?\s+'
-                              r'(?:flutter\.compileSdkVersion|\d+)',
+                              r'compileSdk(?:Version)?\s+(?:flutter\.compileSdkVersion|\d+)',
                               'compileSdk 36',
                               content
                           )
 
                       if content != original:
-
-                          gradle_file.write_text(
-                              content
-                          )
-
-                          print(
-                              "Updated:",
-                              gradle_file
-                          )
+                          gradle_file.write_text(content)
+                          print("Updated:", gradle_file)
 
           print("PLUGIN_COMPILESDK_OK")
           PY
 
-
-      # =========================================================
       # 15. DECRYPT KEYSTORE
-      # =========================================================
       - name: Decrypt release keystore
         env:
           LIFEMATE_KEYSTORE_ENCRYPTION_PASSWORD: ${{ secrets.LIFEMATE_KEYSTORE_ENCRYPTION_PASSWORD }}
-
         run: |
           set -e
 
@@ -832,19 +666,14 @@ jobs:
             -out android/keystore/lifemate-release-new.jks \
             -pass env:LIFEMATE_KEYSTORE_ENCRYPTION_PASSWORD
 
-          test -s \
-            android/keystore/lifemate-release-new.jks
+          test -s android/keystore/lifemate-release-new.jks
 
           echo "KEYSTORE_DECRYPTED"
 
-
-      # =========================================================
       # 16. VERIFY KEYSTORE
-      # =========================================================
       - name: Verify release keystore
         env:
           LIFEMATE_KEYSTORE_PASSWORD: ${{ secrets.LIFEMATE_KEYSTORE_PASSWORD }}
-
         run: |
           set -e
 
@@ -855,45 +684,29 @@ jobs:
 
           echo "KEYSTORE_VERIFIED"
 
-
-      # =========================================================
       # 17. VERIFY SIGNING CONFIG
-      # =========================================================
       - name: Verify signing configuration
         run: |
           set -e
 
-          grep -n "signingConfigs" \
-            android/app/build.gradle
-
-          grep -n "lifemate-release-new.jks" \
-            android/app/build.gradle
-
-          grep -n "keyAlias" \
-            android/app/build.gradle
+          grep -n "signingConfigs" android/app/build.gradle
+          grep -n "lifemate-release-new.jks" android/app/build.gradle
+          grep -n "keyAlias" android/app/build.gradle
 
           echo "SIGNING_CONFIG_OK"
 
-
-      # =========================================================
-      # 18. PUB GET
-      # =========================================================
+      # 18. FLUTTER CLEAN AND PUB GET
       - name: Flutter clean
         run: flutter clean
-
 
       - name: Flutter pub get
         run: flutter pub get
 
-
-      # =========================================================
       # 19. BUILD ARM64 APK
-      # =========================================================
       - name: Build installable ARM64 APK
         env:
           LIFEMATE_KEYSTORE_PASSWORD: ${{ secrets.LIFEMATE_KEYSTORE_PASSWORD }}
           LIFEMATE_KEY_PASSWORD: ${{ secrets.LIFEMATE_KEY_PASSWORD }}
-
         run: |
           set -e
 
@@ -902,28 +715,20 @@ jobs:
             --target-platform android-arm64 \
             --tree-shake-icons
 
-          test -f \
-            build/app/outputs/flutter-apk/app-release.apk
+          test -f build/app/outputs/flutter-apk/app-release.apk
 
           echo "ARM64_APK_BUILT"
+          ls -lh build/app/outputs/flutter-apk/app-release.apk
 
-          ls -lh \
-            build/app/outputs/flutter-apk/app-release.apk
-
-
-      # =========================================================
-      # 20. BUILD AAB - ARM + ARM64 ONLY
-      # =========================================================
+      # 20. BUILD AAB
       - name: Build optimized AAB
         env:
           LIFEMATE_KEYSTORE_PASSWORD: ${{ secrets.LIFEMATE_KEYSTORE_PASSWORD }}
           LIFEMATE_KEY_PASSWORD: ${{ secrets.LIFEMATE_KEY_PASSWORD }}
-
         run: |
           set -e
 
           rm -rf build/split-debug-info
-
           mkdir -p build/split-debug-info
 
           flutter build appbundle \
@@ -933,18 +738,12 @@ jobs:
             --obfuscate \
             --split-debug-info=build/split-debug-info
 
-          test -f \
-            build/app/outputs/bundle/release/app-release.aab
+          test -f build/app/outputs/bundle/release/app-release.aab
 
           echo "OPTIMIZED_AAB_BUILT"
+          ls -lh build/app/outputs/bundle/release/app-release.aab
 
-          ls -lh \
-            build/app/outputs/bundle/release/app-release.aab
-
-
-      # =========================================================
       # 21. FIND APK SIGNER
-      # =========================================================
       - name: Find apksigner
         id: find_apksigner
         run: |
@@ -961,39 +760,25 @@ jobs:
           fi
 
           echo "path=$APKSIGNER" >> "$GITHUB_OUTPUT"
-
           echo "APKSIGNER_FOUND"
 
-
-      # =========================================================
       # 22. VERIFY APK
-      # =========================================================
       - name: Verify ARM64 APK
         run: |
           set -e
 
           APKSIGNER="${{ steps.find_apksigner.outputs.path }}"
-
           APK="build/app/outputs/flutter-apk/app-release.apk"
 
           test -f "$APK"
-
           unzip -t "$APK" > /dev/null
 
-          "$APKSIGNER" verify \
-            --verbose \
-            "$APK"
-
-          "$APKSIGNER" verify \
-            --print-certs \
-            "$APK"
+          "$APKSIGNER" verify --verbose "$APK"
+          "$APKSIGNER" verify --print-certs "$APK"
 
           echo "ARM64_APK_SIGNATURE_OK"
 
-
-      # =========================================================
       # 23. VERIFY PACKAGE
-      # =========================================================
       - name: Verify APK package
         run: |
           set -e
@@ -1010,31 +795,16 @@ jobs:
 
           APK="build/app/outputs/flutter-apk/app-release.apk"
 
-          echo "=============================="
           echo "PACKAGE INFORMATION"
-          echo "=============================="
 
-          "$AAPT" dump badging "$APK" |
-            grep "^package:"
-
-          "$AAPT" dump badging "$APK" |
-            grep "^application:"
-
-          "$AAPT" dump badging "$APK" |
-            grep -E \
-            "sdkVersion:|targetSdkVersion:" \
-            || true
-
-          "$AAPT" dump badging "$APK" |
-            grep \
-            "name='com.lifemate.lifemate'"
+          "$AAPT" dump badging "$APK" | grep "^package:"
+          "$AAPT" dump badging "$APK" | grep "^application:"
+          "$AAPT" dump badging "$APK" | grep -E "sdkVersion:|targetSdkVersion:" || true
+          "$AAPT" dump badging "$APK" | grep "name='com.lifemate.lifemate'"
 
           echo "PACKAGE_VERIFICATION_OK"
 
-
-      # =========================================================
       # 24. VERIFY AAB
-      # =========================================================
       - name: Verify AAB
         run: |
           set -e
@@ -1042,45 +812,29 @@ jobs:
           AAB="build/app/outputs/bundle/release/app-release.aab"
 
           test -f "$AAB"
-
           unzip -t "$AAB" > /dev/null
 
           echo "AAB_STRUCTURE_OK"
-
           ls -lh "$AAB"
 
-
-      # =========================================================
-      # 25. SHOW FINAL FILE SIZES
-      # =========================================================
+      # 25. FINAL BUILD SUMMARY
       - name: Final build summary
         run: |
           set -e
 
-          echo ""
           echo "========================================"
           echo "LIFEMATE FINAL BUILD"
           echo "========================================"
 
-          echo ""
           echo "ARM64 APK:"
-          ls -lh \
-            build/app/outputs/flutter-apk/app-release.apk
+          ls -lh build/app/outputs/flutter-apk/app-release.apk
 
-          echo ""
           echo "AAB:"
-          ls -lh \
-            build/app/outputs/bundle/release/app-release.aab
+          ls -lh build/app/outputs/bundle/release/app-release.aab
 
-          echo ""
-          echo "========================================"
           echo "BUILD VERIFICATION COMPLETE"
-          echo "========================================"
 
-
-      # =========================================================
-      # 26. UPLOAD ARM64 APK
-      # =========================================================
+      # 26. UPLOAD APK
       - name: Upload LifeMate ARM64 APK
         uses: actions/upload-artifact@v4
         with:
@@ -1088,10 +842,7 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
 
-
-      # =========================================================
       # 27. UPLOAD AAB
-      # =========================================================
       - name: Upload LifeMate AAB
         uses: actions/upload-artifact@v4
         with:
@@ -1099,10 +850,7 @@ jobs:
           path: build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
 
-
-      # =========================================================
       # 28. UPLOAD DEBUG INFO
-      # =========================================================
       - name: Upload LifeMate debug information
         uses: actions/upload-artifact@v4
         with:
