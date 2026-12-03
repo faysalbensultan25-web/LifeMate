@@ -228,10 +228,6 @@ class _HomePageState extends State<HomePage> {
     final unread =
         await NotificationService.unreadCount();
 
-    // ==========================================================
-    // RECENT ACTIVITIES
-    // ==========================================================
-
     final activities = <Map<String, dynamic>>[];
 
     for (final x in ts.take(3)) {
@@ -1035,8 +1031,6 @@ class _HomePageState extends State<HomePage> {
               15,
             ),
             children: [
-              // WELCOME CARD
-
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -1121,8 +1115,6 @@ class _HomePageState extends State<HomePage> {
 
               const SizedBox(height: 14),
 
-              // SEARCH
-
               InkWell(
                 onTap: search,
                 borderRadius: BorderRadius.circular(15),
@@ -1170,8 +1162,6 @@ class _HomePageState extends State<HomePage> {
               ),
 
               const SizedBox(height: 14),
-
-              // QUICK ACCESS
 
               Text(
                 tr(
@@ -1238,8 +1228,6 @@ class _HomePageState extends State<HomePage> {
               ),
 
               const SizedBox(height: 12),
-
-              // FINANCIAL OVERVIEW
 
               sectionCard(
                 child: Column(
@@ -1308,8 +1296,6 @@ class _HomePageState extends State<HomePage> {
                   ],
                 ),
               ),
-
-              // RECEIVABLE AND PAYABLE
 
               sectionCard(
                 child: Column(
@@ -1410,8 +1396,6 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
 
-              // BUDGET
-
               sectionCard(
                 child: InkWell(
                   onTap: () => go(const BudgetPage()),
@@ -1469,8 +1453,6 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
               ),
-
-              // RECENT ACTIVITY
 
               sectionCard(
                 child: Column(
@@ -1551,8 +1533,6 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
 
-              // ALERTS AND REMINDERS
-
               if (todos > 0 || unreadNotifications > 0)
                 sectionCard(
                   color: const Color(0xFFFFA726).withOpacity(.08),
@@ -1624,12 +1604,6 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
         ),
-
-        // ======================================================
-        // LIFEMATE ANIMATED IMAGE
-        // ======================================================
-
-        floatingActionButton: lifeMateAnimatedCorner(),
       ),
     );
   }
